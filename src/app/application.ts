@@ -79,7 +79,7 @@ export class WeatherApplication extends Adw.Application {
     }
 
     private onShowLocation(location?: GWeather.Location): void {
-        const win = this.createWindow();
+        const win = this.mainWindow ?? this.createWindow();
 
         const info = location
             ? this.model?.addNewLocation(location)
@@ -90,7 +90,7 @@ export class WeatherApplication extends Adw.Application {
     }
 
     private onShowSearch(text: string): void {
-        const win = this.createWindow();
+        const win = this.mainWindow ?? this.createWindow();
 
         win.showSearch(text);
         this.showWindowWhenReady(win);
@@ -257,6 +257,11 @@ export class WeatherApplication extends Adw.Application {
     }
 
     public vfunc_activate(): void {
+        if (this.mainWindow) {
+            this.mainWindow.present();
+            return;
+        }
+
         const win = this.createWindow();
         win.showDefault();
         this.showWindowWhenReady(win);
