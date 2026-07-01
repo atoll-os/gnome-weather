@@ -201,6 +201,16 @@ function getTempString(info: GWeather.Info): string {
     }
 }
 
+function getWindString(info: GWeather.Info): string {
+    const [ok, speed] = info.get_value_wind(GWeather.SpeedUnit.DEFAULT);
+    
+    if (ok) {
+        return `${speed.toFixed(1)} ${GWeather.speed_unit_to_string(GWeather.SpeedUnit.DEFAULT)}`;
+    }
+
+    return info.get_wind();
+}
+
 function getNameAndCountry(
     location: GWeather.Location
 ): [string] | [string, string] {
@@ -220,6 +230,7 @@ export {
     getEvening,
     getAfternoon,
     getTempString,
+    getWindString,
     getNight,
     normalizeCasefoldAndUnaccent,
     arrayEqual,

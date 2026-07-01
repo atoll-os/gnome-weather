@@ -40,7 +40,10 @@ export class WeatherWidget extends Adw.Bin {
     declare private _conditionsImage: Gtk.Image;
     declare private _placesButton: Gtk.MenuButton;
     declare private _temperatureLabel: Gtk.Label;
+    declare private _apparentIcon: Gtk.Image;
     declare private _apparentLabel: Gtk.Label;
+    declare private _windLabel: Gtk.Label;
+    declare private _humidityLabel: Gtk.Label;
     declare private _forecastStack: Adw.ViewStack;
     declare private _startButton: Gtk.Button;
     declare private _endButton: Gtk.Button;
@@ -67,6 +70,9 @@ export class WeatherWidget extends Adw.Bin {
                     'placesButton',
                     'temperatureLabel',
                     'apparentLabel',
+                    'apparentIcon',
+                    'windLabel',
+                    'humidityLabel',
                     'forecastStack',
                     'startButton',
                     'endButton',
@@ -257,7 +263,13 @@ export class WeatherWidget extends Adw.Bin {
             GWeather.TemperatureUnit.DEFAULT
         );
         this._apparentLabel.label = _('Feels like %.0f°').format(apparentValue);
-        this._apparentLabel.visible = apparentValue !== tempValue;
+
+        const apparentValueVisible = apparentValue !== tempValue;
+        this._apparentLabel.visible = apparentValueVisible;
+        this._apparentIcon.visible = apparentValueVisible;
+
+        this._windLabel.label = Util.getWindString(info);
+        this._humidityLabel.label = info.get_humidity();
 
         this._forecastHourly.update(this.info);
         this._forecastDaily.update(this.info);

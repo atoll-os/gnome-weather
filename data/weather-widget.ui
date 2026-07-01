@@ -57,23 +57,83 @@
                 <property name="halign">start</property>
                 <property name="valign">start</property>
                 <property name="spacing">8</property>
-                <property name="baseline_position">bottom</property>
+                <property name="baseline_position">center</property>
                 <child>
                   <object class="GtkLabel" id="temperatureLabel">
                     <property name="name">temperature-label</property>
                     <property name="halign">start</property>
-                    <property name="valign">baseline</property>
+                    <property name="valign">center</property>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkLabel" id="apparentLabel">
-                    <property name="halign">start</property>
-                    <property name="valign">baseline</property>
-                    <style>
-                      <class name="caption" />
-                    </style>
-                  </object>
-                </child>
+		  <object class="GtkGrid">
+		    <property name="valign">center</property>
+		    <property name="column-spacing">6</property>
+		    <property name="row-spacing">4</property>
+		    <child>
+		      <object class="GtkImage">
+			<property name="icon_name">weather-windy</property>
+			<layout>
+			  <property name="column">0</property>
+			  <property name="row">0</property>
+			</layout>
+		      </object>
+		    </child>
+		    <child>
+		      <object class="GtkLabel" id="windLabel">
+			<property name="halign">start</property>
+			<style>
+			  <class name="caption" />
+			</style>
+			<layout>
+			  <property name="column">1</property>
+			  <property name="row">0</property>
+			</layout>
+		      </object>
+		    </child>
+		    <child>
+		      <object class="GtkImage">
+			<property name="icon_name">weather-showers-scattered-symbolic</property>
+			<layout>
+			  <property name="column">0</property>
+			  <property name="row">1</property>
+			</layout>
+		      </object>
+		    </child>
+		    <child>
+		      <object class="GtkLabel" id="humidityLabel">
+			<property name="halign">start</property>
+			<style>
+			  <class name="caption" />
+			</style>
+			<layout>
+			  <property name="column">1</property>
+			  <property name="row">1</property>
+			</layout>
+		      </object>
+		    </child>
+		    <child>
+		      <object class="GtkImage" id="apparentIcon">
+			<property name="icon_name">temperature-symbolic</property>
+			<layout>
+			  <property name="column">3</property>
+			  <property name="row">0</property>
+			</layout>
+		      </object>
+		    </child>
+		    <child>
+		      <object class="GtkLabel" id="apparentLabel">
+			<style>
+			  <class name="caption" />
+			</style>
+			<layout>
+			  <property name="column">4</property>
+			  <property name="row">0</property>
+			</layout>
+		      </object>
+		    </child>
+		  </object>
+		</child>
                 <layout>
                   <property name="column">1</property>
                   <property name="row">1</property>
