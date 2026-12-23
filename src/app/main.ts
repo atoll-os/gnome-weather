@@ -36,6 +36,9 @@ pkg.initGettext();
 
 declare global {
     function ngettext(msgid: string, msgid_plural: string, n: number): string;
+    /** From the build option `priel` */
+    // eslint-disable-next-line no-var
+    var HAVE_PRIEL: boolean | undefined;
     function getApp(): WeatherApplication | undefined;
 }
 

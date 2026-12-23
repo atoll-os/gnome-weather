@@ -27,6 +27,7 @@ import * as World from '../shared/world.js';
 import {storeCache} from '../shared/precipitation.js';
 import * as CurrentLocationController from './currentLocationController.js';
 
+import {initPriel} from './priel.js';
 import {ShellIntegration} from './shell.js';
 
 export class WeatherApplication extends Adw.Application {
@@ -92,6 +93,7 @@ export class WeatherApplication extends Adw.Application {
 
     public vfunc_startup(): void {
         super.vfunc_startup();
+        initPriel();
 
         this.mark_busy();
         this.model.load();

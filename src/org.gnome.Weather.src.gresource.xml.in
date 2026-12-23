@@ -13,6 +13,7 @@
     <file>app/main.js</file>
     <file>app/pager.js</file>
     <file>app/placesDialog.js</file>
+    <file>app/priel.js</file>
     <file>app/shell.js</file>
     <file>app/window.js</file>
     <file>misc/util.js</file>

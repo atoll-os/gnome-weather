@@ -15,6 +15,8 @@ dependency('libgeoclue-2.0', version: '>= 0.12.99')
 dependency('libadwaita-1', version: '>= 1.7')
 dependency('gweather4', version: '>= 3.90.0')
 dependency('libsoup-3.0')
+# Gestures. The app loads it at run time, so without it only they are missing.
+priel = dependency('priel-0', required: get_option('priel'))
 
 # Profiles
 if get_option('profile') == 'development'
