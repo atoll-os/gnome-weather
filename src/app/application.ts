@@ -27,6 +27,7 @@ import './entry.js';
 
 import * as Window from './window.js';
 import * as World from '../shared/world.js';
+import {storeCache} from '../shared/precipitation.js';
 import * as CurrentLocationController from './currentLocationController.js';
 
 import {ShellIntegration} from './shell.js';
@@ -269,6 +270,7 @@ export class WeatherApplication extends Adw.Application {
 
     public vfunc_shutdown(): void {
         GWeather.Info.store_cache();
+        storeCache();
         this.model.saveSettingsNow();
 
         // Ensure our main window is cleaned up before we exit.
