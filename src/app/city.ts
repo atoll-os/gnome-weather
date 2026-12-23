@@ -34,6 +34,7 @@ import './hourlyForecast.js';
 import './dailyForecast.js';
 import {HourlyForecastBox} from './hourlyForecast.js';
 import {DailyForecastBox} from './dailyForecast.js';
+import {addPullToRefresh, PullToRefresh} from './priel.js';
 
 const SCROLLING_ANIMATION_TIME = 400; //ms
 
@@ -322,6 +323,7 @@ export class WeatherView extends Adw.Bin {
     private handlerIds: number[];
     private infoPage?: WeatherWidget;
     private precipitation?: PrecipitationForecast;
+    private pullToRefresh?: PullToRefresh;
     private isWide = false;
 
     static {
@@ -359,6 +361,7 @@ export class WeatherView extends Adw.Bin {
     public release(): void {
         for (const id of this.handlerIds) this.model.disconnect(id);
         this.handlerIds = [];
+        this.pullToRefresh?.release();
     }
 
     /** Makes the page. That takes time, so only the shown one and its
@@ -369,6 +372,7 @@ export class WeatherView extends Adw.Bin {
         this.infoPage = new WeatherWidget();
         this.infoPage.wide = this.isWide;
         this._infoWindow.child = this.infoPage;
+        this.pullToRefresh = addPullToRefresh(this._stack, this._infoWindow);
 
         if (this.info.is_valid()) this.onUpdated();
         else this.sync();
@@ -413,6 +417,8 @@ export class WeatherView extends Adw.Bin {
     }
 
     private sync(): void {
+        this.pullToRefresh?.setRefreshing(!!this.info._loading);
+
         if (!this.hasWeather)
             this._stack.visible_child_name =
                 this.info._failed && !this.info._loading ? 'error' : 'loading';
