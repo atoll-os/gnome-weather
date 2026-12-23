@@ -17,25 +17,79 @@
 // Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import GWeather from 'gi://GWeather';
 import Geoclue from 'gi://Geoclue';
 import Gio from 'gi://Gio';
 
 import {WorldModel} from '../shared/world.js';
 
-export class CurrentLocationController {
-    private world: WorldModel;
+/** `off` is the switch for the whole system, `failed` is anything else. */
+export type LocationState = 'searching' | 'found' | 'off' | 'failed';
+
+export class CurrentLocationController extends GObject.Object {
+    private model: WorldModel;
     private simple?: Geoclue.Simple;
+    private starting = false;
+    private systemSettings?: Gio.Settings;
+    private _state: LocationState = 'searching';
 
-    private currentLocation?: GWeather.Location;
-
-    public constructor(world: WorldModel) {
-        this.world = world;
-
-        this.startGeolocationService();
+    static {
+        GObject.registerClass({Signals: {'state-changed': {}}}, this);
     }
 
-    private startGeolocationService(): void {
+    public constructor(model: WorldModel) {
+        super();
+
+        this.model = model;
+
+        // In a sandbox the setting is not the one of the system. There the
+        // portal says no if it is off.
+        const schema = GLib.file_test('/.flatpak-info', GLib.FileTest.EXISTS)
+            ? undefined
+            : Gio.SettingsSchemaSource.get_default()?.lookup(
+                  'org.gnome.system.location',
+                  true
+              );
+        if (schema) {
+            this.systemSettings = new Gio.Settings({settings_schema: schema});
+            this.systemSettings.connect('changed::enabled', () => this.start());
+        }
+
+        this.start();
+    }
+
+    public get state(): LocationState {
+        return this._state;
+    }
+
+    private setState(state: LocationState): void {
+        if (this._state === state) return;
+
+        this._state = state;
+        this.emit('state-changed');
+    }
+
+    /** Asks for the location, also again after it did not work. */
+    public start(): void {
+        if (this.systemSettings?.get_boolean('enabled') === false) {
+            this.setState('off');
+            this.model.forgetCurrentLocation();
+            return;
+        }
+
+        if (this.simple) {
+            this.onLocationUpdated();
+            return;
+        }
+
+        this.setState('searching');
+        if (this.starting) return;
+        this.starting = true;
+
+        const onReady = (_: unknown, result: Gio.AsyncResult): void =>
+            this.onSimpleReady(result);
+
         if (Geoclue.Simple.new_with_thresholds) {
             Geoclue.Simple.new_with_thresholds(
                 pkg.name,
@@ -43,38 +97,27 @@ export class CurrentLocationController {
                 0 /* time threshold */,
                 100 /* distance threshold */,
                 null,
-                (_, result) => {
-                    this.onSimpleReady(result);
-                }
+                onReady
             );
         } else {
             Geoclue.Simple.new(
                 pkg.name,
                 Geoclue.AccuracyLevel.CITY,
                 null,
-                (_, result) => {
-                    this.onSimpleReady(result);
-                }
+                onReady
             );
         }
     }
 
-    private geoLocationFailed(e: unknown): void {
-        if (e instanceof Error) {
-            log('Failed to connect to GeoClue2 service: ' + e.message);
-        }
-
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            this.world.currentLocationChanged(undefined);
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
     private onSimpleReady(result: Gio.AsyncResult): void {
+        this.starting = false;
+
         try {
             this.simple = Geoclue.Simple.new_finish(result);
         } catch (e) {
-            this.geoLocationFailed(e);
+            if (e instanceof Error)
+                log('Failed to connect to GeoClue2 service: ' + e.message);
+            if (this._state !== 'off') this.setState('failed');
             return;
         }
 
@@ -83,29 +126,28 @@ export class CurrentLocationController {
             this.simple.client.distance_threshold = 100;
         }
 
-        this.findLocation();
+        this.simple.connect('notify::location', () => this.onLocationUpdated());
+        this.onLocationUpdated();
     }
 
-    private findLocation(): void {
-        this.simple?.connect('notify::location', (simple: Geoclue.Simple) => {
-            this.onLocationUpdated(simple);
-        });
+    private onLocationUpdated(): void {
+        // Turned off while it was looking
+        if (this.systemSettings?.get_boolean('enabled') === false) return;
 
-        this.onLocationUpdated(this.simple);
-    }
+        const geoclueLocation = this.simple?.get_location();
+        const city = geoclueLocation
+            ? GWeather.Location.get_world()?.find_nearest_city(
+                  geoclueLocation.latitude,
+                  geoclueLocation.longitude
+              )
+            : undefined;
 
-    private onLocationUpdated(simple?: Geoclue.Simple): void {
-        this.currentLocation = undefined;
-        const geoclueLocation = simple?.get_location();
-        const world = GWeather.Location.get_world();
-
-        if (geoclueLocation && world) {
-            this.currentLocation = world.find_nearest_city(
-                geoclueLocation.latitude,
-                geoclueLocation.longitude
-            );
+        if (!city) {
+            this.setState('failed');
+            return;
         }
 
-        this.world.currentLocationChanged(this.currentLocation);
+        this.setState('found');
+        this.model.currentLocationChanged(city);
     }
 }
