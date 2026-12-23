@@ -14,8 +14,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: gnome-weather master\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/gnome-weather/issues/\n"
-"POT-Creation-Date: 2026-02-01 08:18+0000\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 14:04+0100\n"
 "PO-Revision-Date: 2026-02-01 16:39+0100\n"
 "Last-Translator: Christian Kirbach <christian.kirbach@gmail.com>\n"
 "Language-Team: German <gnome-de@gnome.org>\n"
@@ -26,42 +26,251 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.8\n"
 
-#: data/day-entry.ui:20
-msgid "Night"
-msgstr "Nachts"
-
-#: data/day-entry.ui:33
-msgid "Morning"
-msgstr "Morgens"
-
-#: data/day-entry.ui:46
-msgid "Afternoon"
-msgstr "Nachmittags"
-
-#: data/day-entry.ui:59
-msgid "Evening"
-msgstr "Abends"
-
-#: data/org.gnome.Weather.desktop.in.in:3
-#: data/org.gnome.Weather.metainfo.xml.in.in:5 data/window.ui:82
-#: src/app/application.ts:53 src/app/window.ts:187 src/app/window.ts:199
+#: src/app/application.ts:52 src/app/window.ts:250 src/app/window.ts:262
 #: src/service/main.ts:50
 msgid "Weather"
 msgstr "Wetter"
 
-#: data/org.gnome.Weather.desktop.in.in:4
-#: data/org.gnome.Weather.metainfo.xml.in.in:6
-msgid "Show weather conditions and forecast"
-msgstr "Wetterberichte und -vorhersagen anzeigen"
+#: src/app/city.ts:199
+#, javascript-format
+msgid "Feels like %.0f°"
+msgstr "Gefühlt %.0f°"
 
-#. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
-#: data/org.gnome.Weather.desktop.in.in:12
-msgid "Weather;Forecast;"
-msgstr "Wetter;Vorhersage;"
+#: src/app/city.ts:270
+msgid "Updated just now."
+msgstr "Soeben aktualisiert."
 
-#: data/org.gnome.Weather.desktop.in.in:13
-msgid "Allows weather information to be displayed for your location."
-msgstr "Ermöglicht die Anzeige von Wetterinformationen für Ihren Ort."
+#: src/app/city.ts:275
+#, javascript-format
+msgid "Updated %d minute ago."
+msgid_plural "Updated %d minutes ago."
+msgstr[0] "Vor %d Minute aktualisiert."
+msgstr[1] "Vor %d Minuten aktualisiert."
+
+#: src/app/city.ts:283
+#, javascript-format
+msgid "Updated %d hour ago."
+msgid_plural "Updated %d hours ago."
+msgstr[0] "Vor %d Stunde aktualisiert."
+msgstr[1] "Vor %d Stunden aktualisiert."
+
+#: src/app/city.ts:291
+#, javascript-format
+msgid "Updated %d day ago."
+msgid_plural "Updated %d days ago."
+msgstr[0] "Vor %d Tag aktualisiert."
+msgstr[1] "Vor %d Tagen aktualisiert."
+
+#: src/app/city.ts:299
+#, javascript-format
+msgid "Updated %d week ago."
+msgid_plural "Updated %d weeks ago."
+msgstr[0] "Vor %d Woche aktualisiert."
+msgstr[1] "Vor %d Wochen aktualisiert."
+
+#: src/app/city.ts:306
+#, javascript-format
+msgid "Updated %d month ago."
+msgid_plural "Updated %d months ago."
+msgstr[0] "Vor %d Monat aktualisiert."
+msgstr[1] "Vor %d Monaten aktualisiert."
+
+#: src/app/dailyForecast.ts:100 src/app/hourlyForecast.ts:96
+msgid "Forecast not Available"
+msgstr "Vorhersage nicht verfügbar"
+
+#: src/app/dailyForecast.ts:118
+msgid "Daily Forecast"
+msgstr "Tägliche Vorhersage"
+
+#. Translators: this is the time format for day and month name according to the current locale
+#: src/app/dailyForecast.ts:204
+msgid "%b %e"
+msgstr "%e. %b"
+
+#. Translators: read by a screen reader, like "3° to 9°"
+#: src/app/dailyForecast.ts:222
+#, javascript-format
+msgid "%s to %s"
+msgstr "%s bis %s"
+
+#: src/app/dailyForecast.ts:241
+msgid "Night"
+msgstr "Nachts"
+
+#: src/app/dailyForecast.ts:242
+msgid "Morning"
+msgstr "Morgens"
+
+#: src/app/dailyForecast.ts:243
+msgid "Afternoon"
+msgstr "Nachmittags"
+
+#: src/app/dailyForecast.ts:244
+msgid "Evening"
+msgstr "Abends"
+
+#. Translators: read by a screen reader; %s is an amount like "1.2 mm"
+#: src/app/dailyForecast.ts:313 src/app/hourlyForecast.ts:291
+#, javascript-format
+msgid "Precipitation %s"
+msgstr "Niederschlag %s"
+
+#: src/app/entry.ts:239
+msgid "Search for a city"
+msgstr "Nach einer Stadt suchen"
+
+#: src/app/hourlyForecast.ts:54
+msgid "Hourly Forecast"
+msgstr "Stündliche Vorhersage"
+
+#: src/app/hourlyForecast.ts:249
+msgid "Now"
+msgstr "Jetzt"
+
+#. Translators: the chance of rain, like "80 %"
+#: src/app/hourlyForecast.ts:276
+#, javascript-format
+msgid "%d %%"
+msgstr "%d %%"
+
+#. Translators: read by a screen reader; %s is like "80 %"
+#: src/app/hourlyForecast.ts:296
+#, javascript-format
+msgid "Chance of rain %s"
+msgstr "Regenwahrscheinlichkeit %s"
+
+#. Translators: read by a screen reader; %s is a speed like "12 km/h"
+#: src/app/hourlyForecast.ts:301
+#, javascript-format
+msgid "Wind %s"
+msgstr "Wind %s"
+
+#: src/app/placesDialog.ts:26
+#, javascript-format
+msgid "There is room for %d place"
+msgid_plural "There is room for %d places"
+msgstr[0] "Es ist Platz für %d Ort"
+msgstr[1] "Es ist Platz für %d Orte"
+
+#. Translators: the menu of a place; %s is its name
+#: src/app/placesDialog.ts:85
+#, javascript-format
+msgid "Menu for %s"
+msgstr "Menü für %s"
+
+#: src/app/placesDialog.ts:112
+msgid "Current Location"
+msgstr "Aktueller Standort"
+
+#: src/app/placesDialog.ts:132
+msgid "Move _Up"
+msgstr "Nach _oben"
+
+#: src/app/placesDialog.ts:134
+msgid "Move _Down"
+msgstr "Nach _unten"
+
+#: src/app/placesDialog.ts:138
+msgid "_Remove"
+msgstr "_Entfernen"
+
+#. Translators: %s is the name of a place
+#: src/app/placesDialog.ts:373
+#, javascript-format
+msgid "%s removed"
+msgstr "%s entfernt"
+
+#: src/app/placesDialog.ts:374
+msgid "_Undo"
+msgstr "_Rückgängig"
+
+#: src/app/placesDialog.ts:413
+msgid "Searching…"
+msgstr "Wird gesucht …"
+
+#: src/app/placesDialog.ts:416
+msgid "Turned off in the settings"
+msgstr "In den Einstellungen ausgeschaltet"
+
+#: src/app/placesDialog.ts:421
+msgid "Not found. Try again?"
+msgstr "Nicht gefunden. Erneut versuchen?"
+
+#: src/app/priel.ts:112
+msgid "Remove"
+msgstr "Entfernen"
+
+#. Translators: the weather could not be loaded again; %s is a time like "14:30"
+#: src/app/window.ts:182
+#, javascript-format
+msgid "No connection. Weather from %s"
+msgstr "Keine Verbindung. Wetter von %s Uhr"
+
+#: src/app/window.ts:249
+msgid "translator-credits"
+msgstr ""
+"Christian Kirbach <christian.kirbach@gmail.com>, 2013, 2022\n"
+"Benjamin Steinwender <b@stbe.at>, 2014\n"
+"Mario Blättermann <mario.blaettermann@gmail.com>, 2016\n"
+"Bernd Homuth <dev@hmt.im>, 2019\n"
+"Philipp Kiemle <philipp.kiemle@gmail.com>,2021\n"
+"Jürgen Benvenuti <gastornis@posteo.org>, 2023, 2024"
+
+#: src/app/window.ts:252
+msgid "The GNOME Project"
+msgstr "Das GNOME-Projekt"
+
+#: src/misc/util.ts:107
+#, javascript-format
+msgid "%s / %s"
+msgstr "%s / %s"
+
+#. Translators: the pressure of the air in hectopascals, like "1013 hPa"
+#: src/misc/util.ts:250
+#, javascript-format
+msgid "%s hPa"
+msgstr "%s hPa"
+
+#. Translators: an amount of rain in millimeters, like "1.2 mm"
+#: src/misc/util.ts:273
+#, javascript-format
+msgid "%s mm"
+msgstr "%s mm"
+
+#. Translators: this is a time format without date used for AM/PM
+#: src/misc/util.ts:285
+msgid "%l∶%M %p"
+msgstr "%l∶%M %p"
+
+#: src/service/searchProvider.ts:214
+#, javascript-format
+msgid "%s, %s"
+msgstr "%s, %s"
+
+#: data/city.ui:23
+msgid "No Weather Data"
+msgstr "Keine Wetterdaten"
+
+#: data/city.ui:24
+msgid "Check your internet connection and try again."
+msgstr "Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut."
+
+#: data/city.ui:28 data/window.ui:138
+msgid "_Try Again"
+msgstr "_Erneut versuchen"
+
+#: data/day-entry.ui:56
+msgid "Temperature"
+msgstr "Temperatur"
+
+#: data/day-entry.ui:68 data/weather-widget.ui:236
+msgid "Humidity"
+msgstr "Luftfeuchtigkeit"
+
+#: data/day-entry.ui:80 data/weather-widget.ui:150
+msgid "Wind"
+msgstr "Wind"
 
 #: data/org.gnome.Weather.gschema.xml:6
 msgid "Configured cities to show weather for"
@@ -76,20 +285,116 @@ msgstr ""
 "ein GVariant, das von gweather_location_serialize() zurückgegeben wurde."
 
 #: data/org.gnome.Weather.gschema.xml:14
+msgid "The place that was shown last"
+msgstr "Der zuletzt gezeigte Ort"
+
+#: data/org.gnome.Weather.gschema.xml:15
+msgid "Its position in the list of locations, or -1 for the current location."
+msgstr ""
+"Seine Position in der Liste der Orte, oder -1 für den aktuellen Standort."
+
+#: data/org.gnome.Weather.gschema.xml:21
 msgid "The width of the main window."
 msgstr "Die Breite des Hauptfensters."
 
-#: data/org.gnome.Weather.gschema.xml:18
+#: data/org.gnome.Weather.gschema.xml:25
 msgid "The height of the main window."
 msgstr "Die Höhe des Hauptfensters."
 
-#: data/org.gnome.Weather.gschema.xml:22
+#: data/org.gnome.Weather.gschema.xml:29
 msgid "Window maximized"
 msgstr "Fenster maximiert"
 
-#: data/org.gnome.Weather.gschema.xml:23
+#: data/org.gnome.Weather.gschema.xml:30
 msgid "Whether or not the window is maximized."
 msgstr "Legt fest, ob das Fenster maximiert ist oder nicht."
+
+#: data/places-dialog.ui:6 data/places-dialog.ui:72 data/window.ui:102
+#: data/window.ui:162
+msgid "Places"
+msgstr "Orte"
+
+#: data/places-dialog.ui:107
+msgid "Search Results"
+msgstr "Suchergebnisse"
+
+#: data/places-dialog.ui:124
+msgid "No Results Found"
+msgstr "Keine Ergebnisse gefunden"
+
+#: data/places-dialog.ui:125
+msgid "Try the name of a larger city nearby."
+msgstr "Versuchen Sie es mit einer größeren Stadt in der Nähe."
+
+#: data/weather-widget.ui:92
+msgid "Later Hours"
+msgstr "Spätere Stunden"
+
+#: data/weather-widget.ui:105
+msgid "Earlier Hours"
+msgstr "Frühere Stunden"
+
+#: data/weather-widget.ui:136
+msgid "Details"
+msgstr "Einzelheiten"
+
+#: data/weather-widget.ui:198
+msgid "Precipitation in 24 Hours"
+msgstr "Niederschlag in 24 Stunden"
+
+#: data/weather-widget.ui:274
+msgid "Pressure"
+msgstr "Luftdruck"
+
+#: data/weather-widget.ui:312
+msgid "Sunrise"
+msgstr "Sonnenaufgang"
+
+#: data/weather-widget.ui:350
+msgid "Sunset"
+msgstr "Sonnenuntergang"
+
+#: data/window.ui:6
+msgid "Temperature Unit"
+msgstr "Temperatureinheit"
+
+#: data/window.ui:8
+msgid "_Celsius"
+msgstr "Grad _Celsius"
+
+#: data/window.ui:13
+msgid "_Fahrenheit"
+msgstr "Grad _Fahrenheit"
+
+#: data/window.ui:21
+msgid "_About Weather"
+msgstr "_Info zu Wetter"
+
+#: data/window.ui:54 data/window.ui:127
+msgid "Main Menu"
+msgstr "Hauptmenü"
+
+#: data/window.ui:64
+msgid "Welcome to Weather!"
+msgstr "Willkommen bei Wetter!"
+
+#: data/window.ui:65
+msgid "To get started, select a location."
+msgstr "Wählen Sie einen Ort aus, um zu beginnen."
+
+#: data/window.ui:95 data/window.ui:152
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+#: data/org.gnome.Weather.desktop.in.in:4
+#: data/org.gnome.Weather.metainfo.xml.in.in:6
+msgid "Show weather conditions and forecast"
+msgstr "Wetterberichte und -vorhersagen anzeigen"
+
+#. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
+#: data/org.gnome.Weather.desktop.in.in:12
+msgid "Weather;Forecast;"
+msgstr "Wetter;Vorhersage;"
 
 #: data/org.gnome.Weather.metainfo.xml.in.in:10
 msgid ""
@@ -125,230 +430,3 @@ msgstr "Stundenansicht"
 #: data/org.gnome.Weather.metainfo.xml.in.in:32
 msgid "Daily View"
 msgstr "Tagesansicht"
-
-#. developer_name tag deprecated with Appstream 1.0
-#: data/org.gnome.Weather.metainfo.xml.in.in:486 src/app/window.ts:189
-msgid "The GNOME Project"
-msgstr "Das GNOME-Projekt"
-
-#: data/places-popover.ui:15 data/places-popover.ui:76
-msgid "Search for a city"
-msgstr "Nach einer Stadt suchen"
-
-#: data/weather-widget.ui:42
-msgid "Places"
-msgstr "Orte"
-
-#: data/weather-widget.ui:92
-msgid "_Hourly"
-msgstr "_Stündlich"
-
-#: data/weather-widget.ui:124
-msgid "_Daily"
-msgstr "_Täglich"
-
-#: data/window.ui:6
-msgid "Temperature Unit"
-msgstr "Temperatureinheit"
-
-#: data/window.ui:8
-msgid "_Celsius"
-msgstr "Grad _Celsius"
-
-#: data/window.ui:13
-msgid "_Fahrenheit"
-msgstr "Grad _Fahrenheit"
-
-#: data/window.ui:21
-msgid "_About Weather"
-msgstr "_Info zu Wetter"
-
-#: data/window.ui:47
-msgid "Welcome to Weather!"
-msgstr "Willkommen bei Wetter!"
-
-#: data/window.ui:48
-msgid "To get started, select a location."
-msgstr "Wählen Sie einen Ort aus, um zu beginnen."
-
-#: data/window.ui:54
-msgid "Search for a city or country"
-msgstr "Nach einer Stadt oder einem Land suchen"
-
-#: data/window.ui:73
-msgid "Refresh"
-msgstr "Aktualisieren"
-
-#: data/window.ui:87
-msgid "Main Menu"
-msgstr "Hauptmenü"
-
-#: src/app/city.ts:259
-#, javascript-format
-msgid "Feels like %.0f°"
-msgstr "Gefühlt %.0f°"
-
-#: src/app/city.ts:289
-msgid "Updated just now."
-msgstr "Soeben aktualisiert."
-
-#: src/app/city.ts:294
-#, javascript-format
-msgid "Updated %d minute ago."
-msgid_plural "Updated %d minutes ago."
-msgstr[0] "Vor %d Minute aktualisiert."
-msgstr[1] "Vor %d Minuten aktualisiert."
-
-#: src/app/city.ts:302
-#, javascript-format
-msgid "Updated %d hour ago."
-msgid_plural "Updated %d hours ago."
-msgstr[0] "Vor %d Stunde aktualisiert."
-msgstr[1] "Vor %d Stunden aktualisiert."
-
-#: src/app/city.ts:310
-#, javascript-format
-msgid "Updated %d day ago."
-msgid_plural "Updated %d days ago."
-msgstr[0] "Vor %d Tag aktualisiert."
-msgstr[1] "Vor %d Tagen aktualisiert."
-
-#: src/app/city.ts:318
-#, javascript-format
-msgid "Updated %d week ago."
-msgid_plural "Updated %d weeks ago."
-msgstr[0] "Vor %d Woche aktualisiert."
-msgstr[1] "Vor %d Wochen aktualisiert."
-
-#: src/app/city.ts:325
-#, javascript-format
-msgid "Updated %d month ago."
-msgid_plural "Updated %d months ago."
-msgstr[0] "Vor %d Monat aktualisiert."
-msgstr[1] "Vor %d Monaten aktualisiert."
-
-#: src/app/dailyForecast.ts:72
-msgid "Daily Forecast"
-msgstr "Tägliche Vorhersage"
-
-#: src/app/dailyForecast.ts:143 src/app/hourlyForecast.ts:114
-msgid "Forecast not Available"
-msgstr "Vorhersage nicht verfügbar"
-
-#. Translators: this is the time format for day and month name according to the current locale
-#: src/app/dailyForecast.ts:335
-msgid "%b %e"
-msgstr "%e. %b"
-
-#: src/app/hourlyForecast.ts:53
-msgid "Hourly Forecast"
-msgstr "Stündliche Vorhersage"
-
-#: src/app/hourlyForecast.ts:139
-msgid "Now"
-msgstr "Jetzt"
-
-#. Translators: this is a time format without date used for AM/PM
-#: src/app/hourlyForecast.ts:146
-msgid "%l∶%M %p"
-msgstr "%l∶%M %p"
-
-#: src/app/window.ts:186
-msgid "translator-credits"
-msgstr ""
-"Christian Kirbach <christian.kirbach@gmail.com>, 2013, 2022\n"
-"Benjamin Steinwender <b@stbe.at>, 2014\n"
-"Mario Blättermann <mario.blaettermann@gmail.com>, 2016\n"
-"Bernd Homuth <dev@hmt.im>, 2019\n"
-"Philipp Kiemle <philipp.kiemle@gmail.com>,2021\n"
-"Jürgen Benvenuti <gastornis@posteo.org>, 2023, 2024"
-
-#: src/app/world.ts:73
-msgid "World view"
-msgstr "Weltansicht"
-
-#. TRANSLATORS: this is the temperature string, minimum and maximum.
-#. The two values are already formatted, so it would be something like
-#. "7 °C / 19 °C"
-#: src/misc/util.ts:107
-#, javascript-format
-msgid "%s / %s"
-msgstr "%s / %s"
-
-#. TRANSLATORS: this is the description shown in the overview search
-#. It's the current weather conditions followed by the temperature,
-#. like "Clear sky, 14 °C"
-#: src/service/searchProvider.ts:214
-#, javascript-format
-msgid "%s, %s"
-msgstr "%s, %s"
-
-#~ msgid "Loading…"
-#~ msgstr "Laden …"
-
-#~ msgid "Select Location"
-#~ msgstr "Ort wählen"
-
-#~ msgid "A weather application"
-#~ msgstr "Eine Wetter-Anwendung"
-
-#~ msgid "Automatic location"
-#~ msgstr "Automatische Ortsermittlung"
-
-#~ msgid ""
-#~ "The automatic location is the value of automatic-location switch which "
-#~ "decides whether to fetch current location or not."
-#~ msgstr ""
-#~ "Die Einstellung »Automatische Ortsermittlung« legt fest, ob automatisch "
-#~ "das Wetter des aktuell ermittelten Ortes angezeigt werden soll."
-
-#~ msgid "City view"
-#~ msgstr "Stadtansicht"
-
-#~ msgid "Automatic Location"
-#~ msgstr "Automatische Ortsermittlung"
-
-#~ msgid "Locating…"
-#~ msgstr "Ort wird ermittelt …"
-
-#~ msgid "Viewed Recently"
-#~ msgstr "Kürzlich angeschaut"
-
-#~ msgid "Current conditions"
-#~ msgstr "Aktueller Wetterbericht"
-
-#~ msgid "Search for a location"
-#~ msgstr "Nach einem Ort suchen"
-
-#~ msgid "To see weather information, enter the name of a city."
-#~ msgstr "Bitte geben Sie einen Ort an, um das Wetter dort anzuzeigen."
-
-#~ msgid "%e %b"
-#~ msgstr "%e %b"
-
-#~ msgid "Today"
-#~ msgstr "Heute"
-
-#~ msgid "Tomorrow"
-#~ msgstr "Morgen"
-
-#~ msgid "Forecast"
-#~ msgstr "Vorhersage"
-
-#~ msgid "%R"
-#~ msgstr "%R"
-
-#~ msgid "%A"
-#~ msgstr "%A"
-
-#~ msgid "@APP_ID@"
-#~ msgstr "@APP_ID@"
-
-#~ msgid "_New"
-#~ msgstr "_Neu"
-
-#~ msgid "About"
-#~ msgstr "Info"
-
-#~ msgid "Quit"
-#~ msgstr "Beenden"
