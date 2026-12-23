@@ -9,3 +9,9 @@ option(
 )
 option('dogtail', type: 'boolean', value: false)
 
+option(
+  'priel',
+  type: 'feature',
+  value: 'auto',
+  description: 'Pull to refresh and swipe to remove'
+)

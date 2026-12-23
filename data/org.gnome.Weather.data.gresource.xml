@@ -2,7 +2,8 @@
 <gresources>
   <gresource prefix="/org/gnome/Weather">
     <file preprocess="xml-stripblanks">city.ui</file>
-    <file preprocess="xml-stripblanks">places-popover.ui</file>
+    <file preprocess="xml-stripblanks">places-dialog.ui</file>
+    <file preprocess="xml-stripblanks">place-row.ui</file>
     <file preprocess="xml-stripblanks">weather-widget.ui</file>
     <file preprocess="xml-stripblanks">window.ui</file>
     <file preprocess="xml-stripblanks">hour-entry.ui</file>

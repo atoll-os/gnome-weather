@@ -2,6 +2,9 @@
 @define-color weather_temp_chart_stroke_color @yellow_4;
 @define-color weather_forecast_color @yellow_4;
 
+@define-color weather_precipitation_color @blue_2;
+@define-color weather_scale_track_color alpha(white, 0.15);
+
 @define-color weather_thermometer_warm_color @yellow_5;
 @define-color weather_thermometer_cold_color @blue_5;
 

@@ -5,6 +5,7 @@ source_conf.set('APP_ID', weather_id)
 source_conf.set('libdir', weather_extensiondir)
 source_conf.set('prefix', weather_prefix)
 source_conf.set('profile', profile)
+source_conf.set('HAVE_PRIEL', priel.found() ? 'true' : 'false')
 
 application = configure_file(
   input: '@0@.in'.format(default_id),

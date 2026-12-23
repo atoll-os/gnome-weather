@@ -25,85 +25,152 @@
   <template class="Gjs_MainWindow">
     <property name="default_width">1050</property>
     <property name="default_height">650</property>
+    <property name="width-request">360</property>
+    <property name="height-request">294</property>
     <child>
-      <object class="GtkStack" id="stack">
-        <property name="transition_type">crossfade</property>
-        <child>
-          <object class="AdwToolbarView" id="searchView">
-            <child type="top">
-              <object class="AdwHeaderBar">
-                <property name="show-title">False</property>
-                <child type="end">
-                  <object class="GtkMenuButton">
-                    <property name="valign">center</property>
-                    <property name="menu_model">primary-menu</property>
-                    <property name="icon_name">open-menu-symbolic</property>
+      <object class="AdwBreakpoint" id="narrowBreakpoint">
+        <condition>max-width: 600sp</condition>
+        <setter object="cityBox" property="reveal-bottom-bars">True</setter>
+        <setter object="refresh" property="visible">False</setter>
+      </object>
+    </child>
+    <child>
+      <object class="AdwBreakpoint" id="wideBreakpoint">
+        <condition>min-width: 860sp</condition>
+      </object>
+    </child>
+    <property name="content">
+      <object class="AdwToastOverlay" id="toastOverlay">
+        <property name="child">
+          <object class="GtkStack" id="stack">
+            <property name="transition_type">crossfade</property>
+            <child>
+              <object class="AdwToolbarView" id="searchView">
+                <child type="top">
+                  <object class="AdwHeaderBar">
+                    <property name="show-title">False</property>
+                    <child type="end">
+                      <object class="GtkMenuButton">
+                        <property name="tooltip-text" translatable="yes">Main Menu</property>
+                        <property name="valign">center</property>
+                        <property name="menu_model">primary-menu</property>
+                        <property name="icon_name">open-menu-symbolic</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
+                <property name="content">
+                  <object class="AdwStatusPage" id="searchViewStatus">
+                    <property name="title" translatable="yes">Welcome to Weather!</property>
+                    <property name="description" translatable="yes">To get started, select a location.</property>
+                    <child>
+                      <object class="GtkButton" id="searchButton">
+                        <property name="halign">center</property>
+                        <property name="action-name">win.search</property>
+                        <property name="child">
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Search for a city</property>
+                            <property name="wrap">True</property>
+                            <property name="natural-wrap-mode">none</property>
+                            <property name="justify">center</property>
+                          </object>
+                        </property>
+                        <style>
+                          <class name="pill" />
+                          <class name="suggested-action" />
+                        </style>
+                      </object>
+                    </child>
+                  </object>
+                </property>
               </object>
             </child>
-            <property name="content">
-              <object class="AdwStatusPage" id="searchViewStatus">
-                <property name="title" translatable="yes">Welcome to Weather!</property>
-                <property name="description" translatable="yes">To get started, select a location.</property>
-                <child>
-                  <object class="GtkMenuButton" id="searchButton">
-                    <property name="hexpand">False</property>
-                    <property name="halign">center</property>
-                    <property name="width-request">146</property>
-                    <property name="label" translatable="yes">Search for a city or country</property>
-                  </object>
-                </child>
-              </object>
-            </property>
-          </object>
-        </child>
-
-        <child>
-          <object class="AdwToolbarView" id="cityBox">
-            <child type="top">
-              <object class="AdwHeaderBar" id="header">
-                <property name="centering_policy">strict</property>
-                <child type="start">
-                  <object class="GtkRevealer" id="refreshRevealer">
-                    <property name="transition_type">crossfade</property>
-                    <property name="child">
+            <child>
+              <object class="AdwToolbarView" id="cityBox">
+                <property name="reveal-bottom-bars">False</property>
+                <child type="top">
+                  <object class="AdwHeaderBar" id="header">
+                    <child type="start">
                       <object class="GtkButton" id="refresh">
-                        <property name="valign">center</property>
                         <property name="tooltip-text" translatable="yes">Refresh</property>
                         <property name="action_name">win.refresh</property>
                         <property name="icon_name">view-refresh-symbolic</property>
                       </object>
-                    </property>
+                    </child>
+                    <child type="title">
+                      <object class="GtkButton" id="placeButton">
+                        <property name="tooltip-text" translatable="yes">Places</property>
+                        <property name="action-name">win.places</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="spacing">6</property>
+                            <child>
+                              <object class="GtkLabel" id="placeLabel">
+                                <property name="ellipsize">end</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkImage">
+                                <property name="icon-name">pan-down-symbolic</property>
+                                <property name="accessible-role">presentation</property>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                        <style>
+                          <class name="flat" />
+                        </style>
+                      </object>
+                    </child>
+                    <child type="end">
+                      <object class="GtkMenuButton">
+                        <property name="tooltip-text" translatable="yes">Main Menu</property>
+                        <property name="valign">center</property>
+                        <property name="menu_model">primary-menu</property>
+                        <property name="icon_name">open-menu-symbolic</property>
+                        <property name="primary">true</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
-                <child type="title">
-                  <object class="AdwViewSwitcherTitle" id="forecastStackSwitcher">
-                    <property name="title" translatable="yes">Weather</property>
+                <child type="top">
+                  <object class="AdwBanner" id="oldBanner">
+                    <property name="button-label" translatable="yes">_Try Again</property>
+                    <property name="action-name">win.refresh</property>
                   </object>
                 </child>
-                <child type="end">
-                  <object class="GtkMenuButton">
-                    <property name="tooltip-text" translatable="yes">Main Menu</property>
-                    <property name="valign">center</property>
-                    <property name="menu_model">primary-menu</property>
-                    <property name="icon_name">open-menu-symbolic</property>
-                    <property name="primary">true</property>
+                <property name="content">
+                  <object class="AdwBin" id="cityBin"/>
+                </property>
+                <child type="bottom">
+                  <object class="GtkCenterBox">
+                    <style>
+                      <class name="toolbar" />
+                    </style>
+                    <child type="start">
+                      <object class="GtkButton">
+                        <property name="tooltip-text" translatable="yes">Refresh</property>
+                        <property name="action_name">win.refresh</property>
+                        <property name="icon_name">view-refresh-symbolic</property>
+                      </object>
+                    </child>
+                    <child type="center">
+                      <object class="AdwCarouselIndicatorDots" id="dots"/>
+                    </child>
+                    <child type="end">
+                      <object class="GtkButton">
+                        <property name="tooltip-text" translatable="yes">Places</property>
+                        <property name="action-name">win.places</property>
+                        <property name="icon_name">view-list-symbolic</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
-              </object>
-            </child>
-            <property name="content">
-              <object class="AdwBin" id="cityBin"/>
-            </property>
-            <child type="bottom">
-              <object class="AdwViewSwitcherBar" id="forecastStackSwitcherBar">
-                <property name="reveal" bind-source="forecastStackSwitcher" bind-property="title-visible" bind-flags="sync-create" />
               </object>
             </child>
           </object>
-        </child>
+        </property>
       </object>
-    </child>
+    </property>
   </template>
 </interface>

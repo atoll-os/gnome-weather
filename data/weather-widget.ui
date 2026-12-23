@@ -5,79 +5,55 @@
     <child>
       <object class="GtkBox" id="outerBox">
         <property name="orientation">vertical</property>
-        <property name="margin-start">0</property>
-        <property name="margin-end">0</property>
-        <property name="margin-top">18</property>
-        <property name="margin-bottom">18</property>
-        <property name="spacing">20</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <property name="margin-top">12</property>
+        <property name="margin-bottom">24</property>
+        <property name="spacing">18</property>
         <child>
-          <object class="GtkGrid">
+          <object class="GtkBox">
             <property name="name">conditions-grid</property>
-            <property name="column_spacing">10</property>
+            <property name="spacing">18</property>
             <child>
               <object class="GtkImage" id="conditionsImage">
-                <property name="halign">start</property>
                 <property name="valign">center</property>
                 <property name="pixel_size">84</property>
+                <property name="accessible-role">presentation</property>
                 <style>
                   <class name="icon-dropshadow"/>
                 </style>
-                <layout>
-                  <property name="column">0</property>
-                  <property name="row">0</property>
-                  <property name="row-span">2</property>
-                </layout>
               </object>
             </child>
             <child>
-              <object class="GtkMenuButton" id="placesButton">
-                <property name="halign">start</property>
-                <property name="valign">start</property>
-                <property name="always-show-arrow">True</property>
-                <property name="child">
-                  <object class="GtkLabel" id="placesLabel">
-                    <property name="name">places-label</property>
-                    <property name="wrap">true</property>
-                    <property name="wrap-mode">word-char</property>
-                    <property name="label" translatable="yes">Places</property>
-                  </object>
-                </property>
-                <style>
-                  <class name="text-button"/>
-                  <class name="flat"/>
-                </style>
-                <layout>
-                  <property name="column">1</property>
-                  <property name="row">0</property>
-                </layout>
-              </object>
-            </child>
-            <child>
-              <object class="GtkBox" id="temperatureBox">
-                <property name="halign">start</property>
-                <property name="valign">start</property>
-                <property name="spacing">8</property>
-                <property name="baseline_position">bottom</property>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="valign">center</property>
+                <property name="hexpand">True</property>
                 <child>
                   <object class="GtkLabel" id="temperatureLabel">
                     <property name="name">temperature-label</property>
-                    <property name="halign">start</property>
-                    <property name="valign">baseline</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="conditionsLabel">
+                    <property name="xalign">0</property>
+                    <property name="wrap">True</property>
+                    <property name="wrap-mode">word-char</property>
+                    <style>
+                      <class name="heading"/>
+                    </style>
                   </object>
                 </child>
                 <child>
                   <object class="GtkLabel" id="apparentLabel">
-                    <property name="halign">start</property>
-                    <property name="valign">baseline</property>
+                    <property name="xalign">0</property>
+                    <property name="wrap">True</property>
                     <style>
-                      <class name="caption" />
+                      <class name="dim-label"/>
                     </style>
                   </object>
                 </child>
-                <layout>
-                  <property name="column">1</property>
-                  <property name="row">1</property>
-                </layout>
               </object>
             </child>
           </object>
@@ -85,79 +61,35 @@
         <child>
           <object class="GtkOverlay">
             <property name="child">
-              <object class="AdwViewStack" id="forecastStack">
-                <child>
-                  <object class="AdwViewStackPage">
-                    <property name="name">hourly</property>
-                    <property name="title" translatable="yes">_Hourly</property>
-                    <property name="use-underline">True</property>
-                    <property name="icon-name">weather-hourly-symbolic</property>
-                    <property name="child">
-                      <object class="GtkScrolledWindow" id="forecastHourlyScrollWindow">
-                        <style>
-                          <class name="forecast-card"/>
-                          <class name="card"/>
-                        </style>
-                        <property name="vscrollbar_policy">never</property>
-                        <property name="hscrollbar_policy">external</property>
-                        <property name="overflow">hidden</property>
-                        <property name="hadjustment">
-                          <object class="GtkAdjustment" id="forecastHourlyAdjustment" />
-                        </property>
-                        <property name="min_content_width">308</property>
-                        <property name="child">
-                          <object class="GtkViewport">
-                            <property name="hscroll_policy">natural</property>
-                            <property name="vscroll_policy">natural</property>
-                            <child>
-                              <object class="Gjs_HourlyForecastBox" id="forecastHourly" />
-                            </child>
-                          </object>
-                        </property>
-                      </object>
-                    </property>
+              <object class="GtkScrolledWindow" id="forecastHourlyScrollWindow">
+                <style>
+                  <class name="forecast-card"/>
+                  <class name="card"/>
+                </style>
+                <property name="vscrollbar_policy">never</property>
+                <property name="hscrollbar_policy">external</property>
+                <property name="overflow">hidden</property>
+                <property name="hadjustment">
+                  <object class="GtkAdjustment" id="forecastHourlyAdjustment" />
+                </property>
+                <property name="child">
+                  <object class="GtkViewport">
+                    <property name="hscroll_policy">natural</property>
+                    <property name="vscroll_policy">natural</property>
+                    <child>
+                      <object class="Gjs_HourlyForecastBox" id="forecastHourly" />
+                    </child>
                   </object>
-                </child>
-                <child>
-                  <object class="AdwViewStackPage">
-                    <property name="name">daily</property>
-                    <property name="title" translatable="yes">_Daily</property>
-                    <property name="use-underline">True</property>
-                    <property name="icon-name">x-office-calendar-symbolic</property>
-                    <property name="child">
-                      <object class="GtkScrolledWindow" id="forecastDailyScrollWindow">
-                        <style>
-                          <class name="forecast-card"/>
-                          <class name="card"/>
-                        </style>
-                        <property name="vscrollbar_policy">never</property>
-                        <property name="hscrollbar_policy">external</property>
-                        <property name="overflow">hidden</property>
-                        <property name="hadjustment">
-                          <object class="GtkAdjustment" id="forecastDailyAdjustment" />
-                        </property>
-                        <property name="min_content_width">308</property>
-                        <property name="child">
-                          <object class="GtkViewport">
-                            <property name="hscroll_policy">natural</property>
-                            <property name="vscroll_policy">natural</property>
-                            <child>
-                              <object class="Gjs_DailyForecastBox" id="forecastDaily"/>
-                            </child>
-                          </object>
-                        </property>
-                      </object>
-                    </property>
-                  </object>
-                </child>
+                </property>
               </object>
             </property>
             <child type="overlay">
               <object class="GtkButton" id="endButton">
                 <property name="halign">end</property>
                 <property name="valign">center</property>
-                <property name="margin_end">28</property>
+                <property name="margin_end">12</property>
                 <property name="icon_name">go-next-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Later Hours</property>
                 <style>
                   <class name="osd"/>
                   <class name="circular"/>
@@ -168,12 +100,282 @@
               <object class="GtkButton" id="startButton">
                 <property name="halign">start</property>
                 <property name="valign">center</property>
-                <property name="margin_start">28</property>
+                <property name="margin_start">12</property>
                 <property name="icon_name">go-previous-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Earlier Hours</property>
                 <style>
                   <class name="osd"/>
                   <class name="circular"/>
                 </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="columns">
+            <property name="orientation">vertical</property>
+            <property name="spacing">18</property>
+            <property name="homogeneous">False</property>
+            <child>
+              <object class="Gjs_DailyForecastBox" id="forecastDaily">
+                <property name="hexpand">True</property>
+                <property name="valign">start</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkFlowBox">
+                <property name="hexpand">True</property>
+                <property name="valign">start</property>
+                <property name="selection-mode">none</property>
+                <property name="homogeneous">True</property>
+                <property name="min-children-per-line">2</property>
+                <property name="max-children-per-line">2</property>
+                <property name="row-spacing">12</property>
+                <property name="column-spacing">12</property>
+                <accessibility>
+                  <property name="label" translatable="yes">Details</property>
+                </accessibility>
+                <style>
+                  <class name="details"/>
+                </style>
+                <child>
+                  <object class="GtkFlowBoxChild">
+                    <property name="focusable">False</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">3</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Wind</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="caption"/>
+                              <class name="dim-label"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="windLabel">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="heading"/>
+                              <class name="numeric"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="windDirectionLabel">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="caption"/>
+                            </style>
+                          </object>
+                        </child>
+                        <style>
+                          <class name="card"/>
+                          <class name="detail"/>
+                        </style>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkFlowBoxChild">
+                    <property name="focusable">False</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">3</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Precipitation in 24 Hours</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="caption"/>
+                              <class name="dim-label"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="precipitationLabel">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="heading"/>
+                              <class name="numeric"/>
+                            </style>
+                          </object>
+                        </child>
+                        <style>
+                          <class name="card"/>
+                          <class name="detail"/>
+                        </style>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkFlowBoxChild">
+                    <property name="focusable">False</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">3</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Humidity</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="caption"/>
+                              <class name="dim-label"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="humidityLabel">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="heading"/>
+                              <class name="numeric"/>
+                            </style>
+                          </object>
+                        </child>
+                        <style>
+                          <class name="card"/>
+                          <class name="detail"/>
+                        </style>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkFlowBoxChild">
+                    <property name="focusable">False</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">3</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Pressure</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="caption"/>
+                              <class name="dim-label"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="pressureLabel">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="heading"/>
+                              <class name="numeric"/>
+                            </style>
+                          </object>
+                        </child>
+                        <style>
+                          <class name="card"/>
+                          <class name="detail"/>
+                        </style>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkFlowBoxChild">
+                    <property name="focusable">False</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">3</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Sunrise</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="caption"/>
+                              <class name="dim-label"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="sunriseLabel">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="heading"/>
+                              <class name="numeric"/>
+                            </style>
+                          </object>
+                        </child>
+                        <style>
+                          <class name="card"/>
+                          <class name="detail"/>
+                        </style>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkFlowBoxChild">
+                    <property name="focusable">False</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">3</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Sunset</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="caption"/>
+                              <class name="dim-label"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="sunsetLabel">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <property name="wrap-mode">word-char</property>
+                            <style>
+                              <class name="heading"/>
+                              <class name="numeric"/>
+                            </style>
+                          </object>
+                        </child>
+                        <style>
+                          <class name="card"/>
+                          <class name="detail"/>
+                        </style>
+                      </object>
+                    </property>
+                  </object>
+                </child>
               </object>
             </child>
           </object>
@@ -185,7 +387,8 @@
             <property name="spacing">6</property>
             <child>
               <object class="GtkLabel" id="updatedTimeLabel">
-                <property name="halign">start</property>
+                <property name="xalign">0</property>
+                <property name="wrap">True</property>
                 <style>
                   <class name="caption" />
                 </style>
@@ -195,10 +398,8 @@
               <object class="GtkLabel" id="attributionLabel">
                 <property name="use_markup">true</property>
                 <property name="wrap">1</property>
+                <property name="wrap-mode">word-char</property>
                 <property name="xalign">0</property>
-                <!-- ellipsize this text so that on small layouts we
-                     don't cause the bottom navigation to overflow -->
-                <property name="ellipsize">end</property>
                 <style>
                   <class name="dim-label" />
                   <class name="caption" />

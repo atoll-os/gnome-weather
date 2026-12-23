@@ -18,48 +18,55 @@
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
-import GWeather from 'gi://GWeather';
 
-import * as City from './city.js';
 import * as Util from '../misc/util.js';
-import {WorldContentView} from './world.js';
 import {WeatherApplication} from './application.js';
+import {PlacesPager} from './pager.js';
+import {getFullMessage, PlacesDialog} from './placesDialog.js';
 import {WorldModel} from '../shared/world.js';
+
+// Older weather is loaded again when somebody looks at it
+const OLD = 30 * 60 * 1000; // ms
 
 export class MainWindow extends Adw.ApplicationWindow {
     declare private _searchView: Adw.ToolbarView;
     declare private _searchViewStatus: Adw.StatusPage;
-    declare private _searchButton: Gtk.MenuButton;
-    declare private _refreshRevealer: Gtk.Revealer;
-    declare private _forecastStackSwitcher: Adw.ViewSwitcherTitle;
-    declare private _forecastStackSwitcherBar: Adw.ViewSwitcherBar;
+    declare private _placeLabel: Gtk.Label;
+    declare private _oldBanner: Adw.Banner;
+    declare private _dots: Adw.CarouselIndicatorDots;
     declare private _cityBin: Adw.Bin;
     declare private _cityBox: Adw.ToolbarView;
     declare private _stack: Gtk.Stack;
+    declare private _toastOverlay: Adw.ToastOverlay;
+    declare private _narrowBreakpoint: Adw.Breakpoint;
+    declare private _wideBreakpoint: Adw.Breakpoint;
 
     private model: WorldModel;
-    private worldView: WorldContentView;
-    private cityView: City.WeatherView;
+    private pager: PlacesPager;
     private settings: Gio.Settings;
+    private placesDialog?: PlacesDialog;
+    private modelHandlerIds: number[];
+    private networkHandlerId: number;
 
     static {
         GObject.registerClass(
             {
                 Template: 'resource:///org/gnome/Weather/window.ui',
                 InternalChildren: [
-                    'header',
-                    'refreshRevealer',
-                    'refresh',
-                    'forecastStackSwitcher',
+                    'placeLabel',
+                    'oldBanner',
+                    'dots',
                     'stack',
-                    'searchButton',
                     'searchView',
                     'searchViewStatus',
-                    'forecastStackSwitcherBar',
                     'cityBox',
                     'cityBin',
+                    'toastOverlay',
+                    'narrowBreakpoint',
+                    'wideBreakpoint',
                 ],
             },
             this
@@ -73,40 +80,59 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         const app = this.application as WeatherApplication;
 
-        const aboutAction = new Gio.SimpleAction({
-            enabled: true,
-            name: 'about',
-        });
-        aboutAction.connect('activate', () => this.showAbout());
-        this.add_action(aboutAction);
-
-        const refreshAction = new Gio.SimpleAction({
-            enabled: true,
-            name: 'refresh',
-        });
-        refreshAction.connect('activate', () => this.update());
-        this.add_action(refreshAction);
+        const actions: Record<string, () => void> = {
+            about: () => this.showAbout(),
+            refresh: () => this.update(),
+            places: () => this.showPlaces(),
+            search: () => this.showPlaces(''),
+            'previous-place': () => this.pager.go(-1),
+            'next-place': () => this.pager.go(1),
+        };
+        for (const [name, callback] of Object.entries(actions)) {
+            const action = new Gio.SimpleAction({enabled: true, name});
+            action.connect('activate', callback);
+            this.add_action(action);
+        }
 
         this.model = app.model;
 
         this._searchViewStatus.icon_name = pkg.name ?? '';
 
-        this.worldView = new WorldContentView(app, this, {
-            align: Gtk.Align.CENTER,
+        this.pager = new PlacesPager(this.model);
+        this._cityBin.child = this.pager;
+        this._dots.carousel = this.pager.carousel;
+
+        // A finger needs more room than a pointer
+        this._narrowBreakpoint.connect('apply', () =>
+            this.add_css_class('narrow')
+        );
+        this._narrowBreakpoint.connect('unapply', () =>
+            this.remove_css_class('narrow')
+        );
+        this._wideBreakpoint.connect('apply', () => {
+            this.pager.wide = true;
         });
-        this._searchButton.set_popover(this.worldView);
-
-        this.cityView = new City.WeatherView(app, this, {
-            hexpand: true,
-            vexpand: true,
+        this._wideBreakpoint.connect('unapply', () => {
+            this.pager.wide = false;
         });
 
-        this._cityBin.set_child(this.cityView);
+        this.modelHandlerIds = [
+            'items-changed',
+            'selected-location-changed',
+            'info-loading',
+            'info-updated',
+        ].map(signal => this.model.connect(signal, () => this.sync()));
 
-        this._forecastStackSwitcher.stack = this.cityView.getForecastStack();
-        this._forecastStackSwitcherBar.stack = this.cityView.getForecastStack();
-
-        this._stack.set_visible_child(this._searchView);
+        const network = Gio.NetworkMonitor.get_default();
+        this.networkHandlerId = network.connect(
+            'network-changed',
+            (_, available: boolean) => {
+                if (available) this.model.updateOlderThan(OLD);
+            }
+        );
+        this.connect('notify::is-active', () => {
+            if (this.is_active) this.model.updateOlderThan(OLD);
+        });
 
         if (pkg.name?.endsWith('Devel')) {
             const ctx = this.get_style_context();
@@ -115,11 +141,49 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         this.settings = Util.getSettings('org.gnome.Weather');
         this.restoreWindowGeometry();
-        this.connect('close-request', () => this.saveWindowGeometry());
+        this.connect('close-request', () => {
+            this.saveWindowGeometry();
+            this.release();
+        });
+
+        this.sync();
+    }
+
+    private release(): void {
+        for (const id of this.modelHandlerIds) this.model.disconnect(id);
+        this.modelHandlerIds = [];
+        if (this.networkHandlerId)
+            Gio.NetworkMonitor.get_default().disconnect(this.networkHandlerId);
+        this.networkHandlerId = 0;
+        this.pager.release();
     }
 
     public update(): void {
-        this.cityView.update();
+        const info = this.model.getSelectedLocation();
+        if (info) this.model.updateInfo(info);
+    }
+
+    private sync(): void {
+        const info = this.model.getSelectedLocation();
+        this._stack.visible_child = info ? this._cityBox : this._searchView;
+        this._dots.visible = this.model.length > 1;
+        if (!info) return;
+
+        [this._placeLabel.label] = Util.getNameAndCountry(info.get_location());
+
+        // Without any weather the page itself says so
+        const isOld =
+            !!info._failed && !info._loading && info._updated !== undefined;
+        if (isOld && info._updated) {
+            const time = GLib.DateTime.new_from_unix_local(
+                Math.floor(info._updated / 1000)
+            );
+            /* Translators: the weather could not be loaded again; %s is a time like "14:30" */
+            this._oldBanner.title = _('No connection. Weather from %s').format(
+                Util.formatTime(time)
+            );
+        }
+        this._oldBanner.revealed = isOld;
     }
 
     private saveWindowGeometry(): void {
@@ -140,29 +204,28 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.set_default_size(width, height);
     }
 
-    public showDefault(): void {
-        this._refreshRevealer.reveal_child = false;
-
-        const mostRecent = this.model.getRecent();
-        if (mostRecent) this.showInfo(mostRecent);
-        else this.showSearch();
-    }
-
-    public showSearch(_text?: string): void {
-        this._refreshRevealer.reveal_child = true;
-        this._stack.set_visible_child(this._searchView);
-    }
-
-    public showInfo(info?: GWeather.Info): void {
-        if (!info) {
-            this.showDefault();
-            return;
+    /** Shows the places, or what a search for a text finds. */
+    public showPlaces(search?: string): void {
+        if (this.placesDialog) {
+            if (search === undefined) return;
+            this.placesDialog.force_close();
         }
 
-        this._refreshRevealer.reveal_child = true;
-        this.cityView.info = info;
+        const app = this.application as WeatherApplication;
+        const dialog = new PlacesDialog(
+            this.model,
+            app.currentLocationController,
+            search
+        );
+        dialog.connect('closed', () => {
+            if (this.placesDialog === dialog) this.placesDialog = undefined;
+        });
+        this.placesDialog = dialog;
+        dialog.present(this);
+    }
 
-        this._stack.set_visible_child(this._cityBox);
+    public showFull(): void {
+        this._toastOverlay.add_toast(new Adw.Toast({title: getFullMessage()}));
     }
 
     private showAbout(): void {
@@ -178,7 +241,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         ];
 
         const copyright = 'Copyright 2013-2015 The Weather Developers';
-        const attribution = this.cityView.info?.get_attribution();
+        const attribution = this.model.getSelectedLocation()?.get_attribution();
 
         const aboutDialog = new Adw.AboutDialog({
             developers: ['Giovanni Campagna <gcampagna@src.gnome.org>'],

@@ -2,7 +2,7 @@ gnome = import('gnome')
 podir = join_paths(meson.project_source_root(), 'po')
 
 
-gnome.compile_resources(
+data_resources = gnome.compile_resources(
   '@0@.data'.format(weather_id),
   '@0@.data.gresource.xml'.format(default_id),
   gresource_bundle: true,

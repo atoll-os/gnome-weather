@@ -22,13 +22,12 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import GWeather from 'gi://GWeather';
 
-// ensure the type before we call to GtkBuilder
-import './entry.js';
-
 import * as Window from './window.js';
 import * as World from '../shared/world.js';
+import {storeCache} from '../shared/precipitation.js';
 import * as CurrentLocationController from './currentLocationController.js';
 
+import {initPriel} from './priel.js';
 import {ShellIntegration} from './shell.js';
 
 export class WeatherApplication extends Adw.Application {
@@ -79,25 +78,22 @@ export class WeatherApplication extends Adw.Application {
     }
 
     private onShowLocation(location?: GWeather.Location): void {
-        const win = this.createWindow();
+        const win = this.mainWindow ?? this.createWindow();
 
-        const info = location
-            ? this.model?.addNewLocation(location)
-            : undefined;
-
-        win.showInfo(info);
         this.showWindowWhenReady(win);
+        if (location && !this.model.addNewLocation(location)) win.showFull();
     }
 
     private onShowSearch(text: string): void {
-        const win = this.createWindow();
+        const win = this.mainWindow ?? this.createWindow();
 
-        win.showSearch(text);
         this.showWindowWhenReady(win);
+        win.showPlaces(text);
     }
 
     public vfunc_startup(): void {
         super.vfunc_startup();
+        initPriel();
 
         this.mark_busy();
         this.model.load();
@@ -130,7 +126,7 @@ export class WeatherApplication extends Adw.Application {
         const showSearchAction = new Gio.SimpleAction({
             enabled: true,
             name: 'show-search',
-            parameter_type: new GLib.VariantType('v'),
+            parameter_type: new GLib.VariantType('s'),
         });
         showSearchAction.connect('activate', (_, parameter) => {
             if (!parameter) return;
@@ -190,11 +186,12 @@ export class WeatherApplication extends Adw.Application {
         });
         this.add_action(temperatureAction);
 
-        this.set_accels_for_action('win.selection-mode', ['Escape']);
-        this.set_accels_for_action('win.select-all', ['<Control>a']);
         this.set_accels_for_action('window.close', ['<Control>w']);
         this.set_accels_for_action('app.quit', ['<Control>q']);
         this.set_accels_for_action('win.refresh', ['F5', '<Control>r']);
+        this.set_accels_for_action('win.search', ['<Control>f']);
+        this.set_accels_for_action('win.previous-place', ['<Control>Page_Up']);
+        this.set_accels_for_action('win.next-place', ['<Control>Page_Down']);
     }
 
     public vfunc_dbus_register(
@@ -257,13 +254,18 @@ export class WeatherApplication extends Adw.Application {
     }
 
     public vfunc_activate(): void {
+        if (this.mainWindow) {
+            this.mainWindow.present();
+            return;
+        }
+
         const win = this.createWindow();
-        win.showDefault();
         this.showWindowWhenReady(win);
     }
 
     public vfunc_shutdown(): void {
         GWeather.Info.store_cache();
+        storeCache();
         this.model.saveSettingsNow();
 
         // Ensure our main window is cleaned up before we exit.

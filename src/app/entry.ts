@@ -1,6 +1,5 @@
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import GWeather from 'gi://GWeather';
@@ -146,6 +145,40 @@ class LocationFilter extends Gtk.Filter {
     }
 }
 
+// The city that was typed before those that only have it in their name
+class LocationSorter extends Gtk.Sorter {
+    private filter = '';
+
+    static {
+        GObject.registerClass(this);
+    }
+
+    public setFilterString(filter: string): void {
+        this.filter = filter.toLowerCase();
+        this.changed(Gtk.SorterChange.DIFFERENT);
+    }
+
+    private rank(location: GWeather.Location): number {
+        const name = location.get_name()?.toLowerCase() ?? '';
+        if (name === this.filter) return 0;
+        // Shorter names first: they have more in common with the text
+        return name.startsWith(this.filter) ? 1 + name.length / 1000 : 2;
+    }
+
+    public vfunc_compare(
+        a: GWeather.Location,
+        b: GWeather.Location
+    ): Gtk.Ordering {
+        const difference = this.rank(a) - this.rank(b);
+        if (difference === 0) return Gtk.Ordering.EQUAL;
+        return difference < 0 ? Gtk.Ordering.SMALLER : Gtk.Ordering.LARGER;
+    }
+
+    public vfunc_get_order(): Gtk.SorterOrder {
+        return Gtk.SorterOrder.PARTIAL;
+    }
+}
+
 export class LocationSearchEntry extends Adw.Bin {
     private _text: string;
     private _location?: GWeather.Location;
@@ -153,7 +186,11 @@ export class LocationSearchEntry extends Adw.Bin {
     private entry: Gtk.SearchEntry;
     private listView?: Gtk.ListView;
     private filter: LocationFilter;
-    private model: Gtk.SingleSelection;
+    private filtered: Gtk.FilterListModel;
+    private sorter: LocationSorter;
+    private results: Gtk.SortListModel;
+    private listViewHandlerId = 0;
+    private searchedText = '';
     private factory: Gtk.SignalListItemFactory;
 
     static {
@@ -184,6 +221,8 @@ export class LocationSearchEntry extends Adw.Bin {
                 },
                 Signals: {
                     'search-updated': {param_types: [GObject.String.$gtype]},
+                    'results-changed': {},
+                    'stop-search': {},
                 },
             },
             this
@@ -197,17 +236,28 @@ export class LocationSearchEntry extends Adw.Bin {
         this.entry = new Gtk.SearchEntry({
             hexpand: true,
         });
+        this.entry.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [_('Search for a city')]
+        );
 
         this.filter = new LocationFilter();
-        this.model = new Gtk.SingleSelection({
-            selected: GLib.MAXUINT32,
-            autoselect: false,
-            model: new Gtk.FilterListModel({
-                model: locationListModel as unknown as Gio.ListModel,
-                filter: this.filter,
-                incremental: true,
-            }),
+        this.filtered = new Gtk.FilterListModel({
+            model: locationListModel as unknown as Gio.ListModel,
+            filter: this.filter,
+            incremental: true,
         });
+        this.sorter = new LocationSorter();
+        this.results = new Gtk.SortListModel({
+            model: this.filtered,
+            sorter: this.sorter,
+        });
+        this.results.connect('items-changed', () =>
+            this.emit('results-changed')
+        );
+        this.filtered.connect('notify::pending', () =>
+            this.emit('results-changed')
+        );
 
         this.factory = new Gtk.SignalListItemFactory();
 
@@ -227,18 +277,24 @@ export class LocationSearchEntry extends Adw.Bin {
         );
 
         this.entry.connect('search-changed', source => {
+            this.searchedText = source.text;
+            this.sorter.setFilterString(source.text);
             this.filter.setFilterString(source.text);
             this.emit('search-updated', source.text);
         });
 
-        this.model.connect('notify::selected', ({selectedItem}) => {
-            if (selectedItem instanceof GWeather.Location) {
-                this.location = selectedItem;
-            }
+        // The first result is the one meant by the Enter key
+        this.entry.connect('activate', () => {
+            // Not one of an older text, or before the best one was found
+            const isDone =
+                this.searchedText === this.entry.text &&
+                this.filtered.pending === 0;
+            if (this._text && isDone) this.choose(0);
         });
+        this.entry.connect('stop-search', () => this.emit('stop-search'));
 
         this.factory.connect('setup', (_, item: Gtk.ListItem) => {
-            const row = new LocationRow({name: '', countryName: ''});
+            const row = new LocationRow();
             item.set_child(row);
         });
 
@@ -249,7 +305,7 @@ export class LocationSearchEntry extends Adw.Bin {
             ) {
                 const [name, countryName = ''] = Util.getNameAndCountry(item);
 
-                child.name = name;
+                child.placeName = name;
                 child.countryName = countryName;
             }
         });
@@ -275,18 +331,52 @@ export class LocationSearchEntry extends Adw.Bin {
         return this._location;
     }
 
+    /** Undefined as long as there may still come some. */
+    public get hasResults(): boolean | undefined {
+        if (this.results.get_n_items() > 0) return true;
+        return this.filtered.pending > 0 ? undefined : false;
+    }
+
+    private choose(index: number): void {
+        const location = this.results.get_item(index);
+        if (location instanceof GWeather.Location) this.location = location;
+    }
+
     public setListView(listView: Gtk.ListView): void {
-        if (this.listView) this.listView.set_model(null);
+        this.releaseListView();
 
         this.listView = listView;
         listView.factory = this.factory;
-        listView.model = this.model;
+        // Nothing is selected: moving over the results with the keyboard must
+        // not add them.
+        listView.model = new Gtk.NoSelection({model: this.results});
+        listView.single_click_activate = true;
+        this.listViewHandlerId = listView.connect(
+            'activate',
+            (_, position: number) => this.choose(position)
+        );
     }
 
-    public vfunc_unroot(): void {
-        if (this.listView) this.listView.set_model(null);
+    public releaseListView(): void {
+        if (!this.listView) return;
 
-        super.vfunc_unroot();
+        this.listView.disconnect(this.listViewHandlerId);
+        this.listView.set_model(null);
+        this.listView = undefined;
+    }
+
+    /** Typing anywhere in a widget goes to the search. */
+    public captureKeys(widget: Gtk.Widget): void {
+        this.entry.set_key_capture_widget(widget);
+        // So that the next keys, like Backspace and Enter, are for the search
+        this.entry.connect('search-started', () => {
+            const text = this.entry.get_delegate();
+            if (text instanceof Gtk.Text) text.grab_focus_without_selecting();
+        });
+    }
+
+    public vfunc_grab_focus(): boolean {
+        return this.entry.grab_focus();
     }
 }
 

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <requires lib="gtk" version="4.0" />
-  <template class="Gjs_WeatherView">
-    <child>
+  <template class="Gjs_WeatherView" parent="AdwBin">
+    <property name="accessible-role">group</property>
+    <property name="child">
       <object class="GtkStack" id="stack">
         <property name="transition_type">crossfade</property>
         <child>
@@ -13,7 +14,42 @@
             </property>
           </object>
         </child>
+        <child>
+          <object class="GtkStackPage">
+            <property name="name">error</property>
+            <property name="child">
+              <object class="AdwStatusPage">
+                <property name="icon-name">network-offline-symbolic</property>
+                <property name="title" translatable="yes">No Weather Data</property>
+                <property name="description" translatable="yes">Check your internet connection and try again.</property>
+                <property name="child">
+                  <object class="GtkButton">
+                    <property name="halign">center</property>
+                    <property name="label" translatable="yes">_Try Again</property>
+                    <property name="use-underline">True</property>
+                    <property name="action-name">win.refresh</property>
+                    <style>
+                      <class name="pill"/>
+                      <class name="suggested-action"/>
+                    </style>
+                  </object>
+                </property>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkStackPage">
+            <property name="name">info</property>
+            <property name="child">
+              <object class="GtkScrolledWindow" id="infoWindow">
+                <property name="hscrollbar-policy">never</property>
+                <property name="vexpand">True</property>
+              </object>
+            </property>
+          </object>
+        </child>
       </object>
-    </child>
+    </property>
   </template>
 </interface>

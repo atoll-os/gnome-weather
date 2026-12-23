@@ -1,0 +1,35 @@
+# Atoll's patches to GNOME Weather
+
+`atoll-50` is upstream's [gnome-weather](https://gitlab.gnome.org/GNOME/gnome-weather) tag `50.0`
+(the version in Debian sid) plus the commits below, rebased onto every upstream tag. Atoll builds it
+as the Debian package `gnome-weather` (`atoll/weather` in [atoll-os/atoll](https://github.com/atoll-os/atoll)).
+Every commit but those marked "only for Atoll" is written to go upstream; offering one there is done by hand, not by
+an agent.
+
+| Commit | From | Needs Priel | State |
+| --- | --- | --- | --- |
+| Fix build with TypeScript 6.0 | upstream !227, Marek Kasik | no | drop when upstream has it; Debian carries it as a patch |
+| Raise existing window instead of opening new one on activation | upstream !194, Balló György | no | drop when upstream has it |
+| Add current wind and humidity conditions | upstream !224, Friderik Diadkov | no | carried; its place in the page and the unit of the wind changed below |
+| Apply formatter fixes | upstream !224, Friderik Diadkov | no | carried |
+| shared: Load the amount of precipitation | Atoll | no | belongs into libgweather, see docs |
+| world: Keep the places in the user's order | Atoll | no | carried |
+| location: Follow the switch of the system | Atoll | no | carried |
+| entry: The city that was typed comes first | Atoll | no | carried |
+| One page for each place, next to each other | Atoll | no | carried |
+| Places in a sheet: order them, undo removing | Atoll | no | carried |
+| build: Add an option for Priel | Atoll | yes | carried |
+| city: Pull down to refresh | Atoll | yes | carried |
+| placesDialog: Swipe a place away | Atoll | yes | carried |
+| tests: Rain, days, places and widths | Atoll | no | carried |
+| Update German translation | Atoll | no | carried |
+| docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
+| shared: Name Atoll as the contact | Atoll | no | only for Atoll, not upstream |
+
+What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md). With `-Dpriel=disabled`
+Weather builds and works without [Priel](https://github.com/atoll-os/priel).
+
+Not taken: upstream !217 (rain in the hourly view). Its amounts are made from the names of the icons, not from data.
+
+`meson test` runs `tests/data.js` (rain, days, order of the places) and, with xvfb-run, `tests/widgets.js` (nothing is
+wider than 360 px in German with a font of 1.5 times the size; unknown values are not shown).

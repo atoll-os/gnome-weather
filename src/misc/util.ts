@@ -124,7 +124,8 @@ function easeOutCubic(value: number): number {
 }
 
 function getNight(date: GLib.DateTime): GLib.DateTime {
-    return GLib.DateTime.new_local(
+    return GLib.DateTime.new(
+        date.get_timezone(),
         date.get_year(),
         date.get_month(),
         date.get_day_of_month(),
@@ -135,7 +136,8 @@ function getNight(date: GLib.DateTime): GLib.DateTime {
 }
 
 function getMorning(date: GLib.DateTime): GLib.DateTime {
-    return GLib.DateTime.new_local(
+    return GLib.DateTime.new(
+        date.get_timezone(),
         date.get_year(),
         date.get_month(),
         date.get_day_of_month(),
@@ -146,7 +148,8 @@ function getMorning(date: GLib.DateTime): GLib.DateTime {
 }
 
 function getDay(date: GLib.DateTime): GLib.DateTime {
-    return GLib.DateTime.new_local(
+    return GLib.DateTime.new(
+        date.get_timezone(),
         date.get_year(),
         date.get_month(),
         date.get_day_of_month(),
@@ -157,7 +160,8 @@ function getDay(date: GLib.DateTime): GLib.DateTime {
 }
 
 function getAfternoon(date: GLib.DateTime): GLib.DateTime {
-    return GLib.DateTime.new_local(
+    return GLib.DateTime.new(
+        date.get_timezone(),
         date.get_year(),
         date.get_month(),
         date.get_day_of_month(),
@@ -168,7 +172,8 @@ function getAfternoon(date: GLib.DateTime): GLib.DateTime {
 }
 
 function getEvening(date: GLib.DateTime): GLib.DateTime {
-    return GLib.DateTime.new_local(
+    return GLib.DateTime.new(
+        date.get_timezone(),
         date.get_year(),
         date.get_month(),
         date.get_day_of_month(),
@@ -178,9 +183,14 @@ function getEvening(date: GLib.DateTime): GLib.DateTime {
     );
 }
 
-function getDateTime(info: GWeather.Info): GLib.DateTime {
+function getDateTime(info: GWeather.Info, tz: GLib.TimeZone): GLib.DateTime {
     const [, date] = info.get_value_update();
-    return GLib.DateTime.new_from_unix_local(date);
+    return toTimeZone(date, tz);
+}
+
+function toTimeZone(time: number, tz: GLib.TimeZone): GLib.DateTime {
+    const utc = GLib.DateTime.new_from_unix_utc(time);
+    return utc.to_timezone(tz) ?? utc;
 }
 
 function getTemp(info: GWeather.Info): number {
@@ -189,7 +199,9 @@ function getTemp(info: GWeather.Info): number {
 }
 
 function formatTemperature(value: number): string {
-    return `${Math.round(value).toFixed(0)}°`;
+    const text = `${Math.round(value).toFixed(0)}°`;
+    // The sign stays in front of the number also in a right-to-left script
+    return text.startsWith('-') ? `\u200e${text}` : text;
 }
 
 function getTempString(info: GWeather.Info): string {
@@ -199,6 +211,91 @@ function getTempString(info: GWeather.Info): string {
     } catch {
         return '';
     }
+}
+
+let gweatherSettings: Gio.Settings | undefined;
+let interfaceSettings: Gio.Settings | undefined;
+
+/** The speed of the wind, or an empty string if it is not known. */
+function getWindString(info: GWeather.Info): string {
+    const [ok, speed] = info.get_value_wind(GWeather.SpeedUnit.DEFAULT);
+    if (!ok) return '';
+
+    // The speed is in the unit from the settings, so that has to be the one
+    // that is named, too. SpeedUnit.DEFAULT names the one of the locale.
+    gweatherSettings ??= new Gio.Settings({schema_id: 'org.gnome.GWeather4'});
+    const unit = gweatherSettings.get_enum('speed-unit');
+
+    return `${formatNumber(speed, 0)} ${GWeather.speed_unit_to_string(unit)}`;
+}
+
+/** The pressure of the air, or an empty string if it is not known. */
+function getPressureString(info: GWeather.Info): string {
+    const [ok] = info.get_value_pressure(GWeather.PressureUnit.DEFAULT);
+    if (!ok) return '';
+
+    // Without a choice libgweather takes millimeters of mercury in all metric
+    // countries, where weather reports have hectopascals.
+    gweatherSettings ??= new Gio.Settings({schema_id: 'org.gnome.GWeather4'});
+    const isDefault =
+        gweatherSettings.get_enum('pressure-unit') ===
+        (GWeather.PressureUnit.DEFAULT as number);
+    const [, mercury] = info.get_value_pressure(GWeather.PressureUnit.MM_HG);
+    const [, real] = info.get_value_pressure(GWeather.PressureUnit.DEFAULT);
+    if (!isDefault || Math.abs(mercury - real) > 0.01)
+        return info.get_pressure();
+
+    const [, value] = info.get_value_pressure(GWeather.PressureUnit.HPA);
+    /* Translators: the pressure of the air in hectopascals, like "1013 hPa" */
+    return _('%s hPa').format(formatNumber(value, 0));
+}
+
+/** Where the wind comes from, or an empty string if it is not known. */
+function getWindDirection(info: GWeather.Info): string {
+    const [ok, speed, direction] = info.get_value_wind(
+        GWeather.SpeedUnit.DEFAULT
+    );
+
+    return ok && speed > 0
+        ? (GWeather.wind_direction_to_string(direction) ?? '')
+        : '';
+}
+
+function formatNumber(value: number, digits: number): string {
+    return value.toLocaleString(undefined, {
+        maximumFractionDigits: digits,
+        useGrouping: false,
+    });
+}
+
+function formatPrecipitation(amount: number): string {
+    /* Translators: an amount of rain in millimeters, like "1.2 mm" */
+    return _('%s mm').format(formatNumber(amount, amount < 10 ? 1 : 0));
+}
+
+function formatTime(datetime: GLib.DateTime): string {
+    interfaceSettings ??= new Gio.Settings({
+        schema_id: 'org.gnome.desktop.interface',
+    });
+
+    if (interfaceSettings.get_string('clock-format') !== '12h')
+        return datetime.format('%R') ?? '';
+
+    /* Translators: this is a time format without date used for AM/PM */
+    return datetime.format(_('%l∶%M %p'))?.trim() ?? '';
+}
+
+/** The time zone of a place: its times are shown as clocks there show them. */
+function getTimeZone(location: GWeather.Location): GLib.TimeZone {
+    const own = location.get_timezone();
+    if (own) return own;
+
+    const [latitude, longitude] = location.get_coords();
+    const city = GWeather.Location.get_world()?.find_nearest_city(
+        latitude,
+        longitude
+    );
+    return city?.get_timezone() ?? GLib.TimeZone.new_local();
 }
 
 function getNameAndCountry(
@@ -220,6 +317,14 @@ export {
     getEvening,
     getAfternoon,
     getTempString,
+    getWindString,
+    getWindDirection,
+    getPressureString,
+    getTimeZone,
+    toTimeZone,
+    formatNumber,
+    formatPrecipitation,
+    formatTime,
     getNight,
     normalizeCasefoldAndUnaccent,
     arrayEqual,

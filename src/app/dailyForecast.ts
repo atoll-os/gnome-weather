@@ -24,24 +24,11 @@ import Adw from 'gi://Adw';
 
 import * as Thermometer from './thermometer.js';
 import * as Util from '../misc/util.js';
+import {PrecipitationForecast} from '../shared/precipitation.js';
 
 type DayInfo = {
     day: GLib.DateTime;
     infos: GWeather.Info[];
-};
-
-type PreprocessedInfo = {
-    weekHighestTemp: number;
-    weekLowestTemp: number;
-    days: DayInfo[];
-};
-
-type PeriodInfos = {
-    day: GWeather.Info;
-    night: GWeather.Info;
-    morning: GWeather.Info;
-    afternoon: GWeather.Info;
-    evening: GWeather.Info;
 };
 
 function addDay(base: GLib.DateTime): GLib.DateTime {
@@ -55,326 +42,280 @@ function addDay(base: GLib.DateTime): GLib.DateTime {
     return day;
 }
 
-export class DailyForecastBox extends Gtk.Box {
+function getMidnight(day: GLib.DateTime): GLib.DateTime {
+    const [year, month, date] = day.get_ymd();
+    return GLib.DateTime.new(day.get_timezone(), year, month, date, 0, 0, 0);
+}
+
+/** The days from tomorrow on, as they are at the place of the forecast. */
+export function groupByDay(
+    infos: GWeather.Info[],
+    tz: GLib.TimeZone,
+    now: GLib.DateTime
+): DayInfo[] {
+    const today = now.format('%F') ?? '';
+    const days = new Map<string, DayInfo>();
+
+    for (const info of infos) {
+        const datetime = Util.getDateTime(info, tz);
+        const key = datetime.format('%F') ?? '';
+        if (key <= today) continue;
+
+        const day = days.get(key);
+        if (day) day.infos.push(info);
+        else days.set(key, {day: datetime, infos: [info]});
+    }
+
+    // The forecast often ends in a night. That is not the weather of a day.
+    return [...days.values()].filter(({infos}) =>
+        infos.some(info => Util.getDateTime(info, tz).get_hour() >= 12)
+    );
+}
+
+export class DailyForecastBox extends Adw.Bin {
+    private listBox?: Gtk.ListBox;
+    private entries: DayEntry[];
+
     static {
         GObject.registerClass(this);
     }
 
     public constructor() {
-        super({
-            orientation: Gtk.Orientation.HORIZONTAL,
-            spacing: 0,
-            name: 'daily-forecast-box',
-        });
+        super({name: 'daily-forecast-box'});
 
-        this.update_property(
+        this.entries = [];
+    }
+
+    public update(info: GWeather.Info, tz: GLib.TimeZone): void {
+        const days = groupByDay(
+            info.get_forecast_list(),
+            tz,
+            GLib.DateTime.new_now(tz)
+        );
+
+        this.clear();
+
+        if (days.length === 0) {
+            this.child = new Gtk.Label({
+                label: _('Forecast not Available'),
+                css_classes: ['card', 'forecast-missing'],
+            });
+            return;
+        }
+
+        const temperatures = days.flatMap(({infos}) =>
+            infos.map(info => Util.getTemp(info))
+        );
+        const weeklyHigh = Math.max(...temperatures);
+        const weeklyLow = Math.min(...temperatures);
+
+        this.listBox = new Gtk.ListBox({
+            css_classes: ['boxed-list'],
+            selection_mode: Gtk.SelectionMode.NONE,
+        });
+        this.listBox.update_property(
             [Gtk.AccessibleProperty.LABEL],
             [_('Daily Forecast')]
         );
-    }
 
-    // get infos for the correct day
-    private preprocess(infos: GWeather.Info[]): PreprocessedInfo {
-        let i;
-
-        let day = GLib.DateTime.new_now_local();
-        day = addDay(day);
-
-        // First ignore all infos that are on a different
-        // older than day.
-        // infos are ordered by time, and it's assumed at some point
-        // there is an info for the day (otherwise, nothing
-        // is shown)
-        for (i = 0; i < infos.length; i++) {
-            const info = infos[i];
-
-            const datetime = Util.getDateTime(info);
-            if (Util.arrayEqual(day.get_ymd(), datetime.get_ymd())) break;
+        for (const day of days) {
+            const entry = new DayEntry(day, weeklyHigh, weeklyLow);
+            this.entries.push(entry);
+            this.listBox.append(entry);
         }
 
-        const weekInfos = [];
-        while (i < infos.length) {
-            const dayInfos: DayInfo = {day: day, infos: []};
-            for (; i < infos.length; i++) {
-                const info = infos[i];
+        this.child = this.listBox;
 
-                const datetime = Util.getDateTime(info);
-                if (!Util.arrayEqual(day.get_ymd(), datetime.get_ymd())) break;
-
-                dayInfos.infos.push(info);
-            }
-            weekInfos.push(dayInfos);
-            day = addDay(day);
-        }
-
-        const temperatures = weekInfos
-            .map(dayInfos => dayInfos.infos)
-            .flat()
-            .map(info => Util.getTemp(info));
-
-        const weekHighestTemp = Math.max(...temperatures);
-        const weekLowestTemp = Math.min(...temperatures);
-
-        return {
-            weekHighestTemp,
-            weekLowestTemp,
-            days: weekInfos,
-        };
+        // The scales are below each other, so that they can be compared
+        const low = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
+        const high = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
+        for (const entry of this.entries)
+            entry.thermometer.joinSizeGroups(low, high);
     }
 
-    public update(info: GWeather.Info): void {
-        const forecasts = info.get_forecast_list();
-
-        const forecast = this.preprocess(forecasts);
-
-        if (forecast.days.length > 1) {
-            forecast.days.forEach(info => {
-                this.append(
-                    this.buildDayEntry(
-                        info,
-                        forecast.weekHighestTemp,
-                        forecast.weekLowestTemp
-                    )
-                );
-                this.append(this.buildSeparator());
-            });
-        } else {
-            const label = new Gtk.Label({
-                label: _('Forecast not Available'),
-                use_markup: true,
-                visible: true,
-            });
-            this.prepend(label);
-        }
-    }
-
-    private buildDayEntry(
-        dayInfos: DayInfo,
-        weekHighestTemp: number,
-        weekLowestTemp: number
-    ): DayEntry {
-        const {day, infos} = dayInfos;
-        const datetime = Util.getDay(day);
-
-        const temperatures = infos.map(info => Util.getTemp(info));
-        const minTemp = Math.min(...temperatures);
-        const maxTemp = Math.max(...temperatures);
-
-        const periodInfos: Record<string, GWeather.Info> = {};
-        const times: Record<string, GLib.DateTime> = {
-            day: Util.getDay(datetime),
-            night: Util.getNight(datetime),
-            morning: Util.getMorning(datetime),
-            afternoon: Util.getAfternoon(datetime),
-            evening: Util.getEvening(datetime),
-        };
-
-        const datetimes = infos.map(info => Util.getDateTime(info));
-
-        for (const period of [
-            'day',
-            'night',
-            'morning',
-            'afternoon',
-            'evening',
-        ]) {
-            const differences = datetimes.map(datetime =>
-                Math.abs(datetime.difference(times[period]))
-            );
-
-            const index = differences.indexOf(Math.min(...differences));
-
-            periodInfos[period] = infos[index];
-        }
-
-        const {day: dayInfo, night, morning, afternoon, evening} = periodInfos;
-
-        return new DayEntry({
-            datetime,
-            weekHighestTemp,
-            weekLowestTemp,
-            maxTemp,
-            minTemp,
-            day: dayInfo,
-            night,
-            morning,
-            afternoon,
-            evening,
-        });
-    }
-
-    private buildSeparator(): Gtk.Separator {
-        return new Gtk.Separator({
-            orientation: Gtk.Orientation.VERTICAL,
-            visible: true,
-        });
+    public setPrecipitation(forecast?: PrecipitationForecast): void {
+        for (const entry of this.entries) entry.setPrecipitation(forecast);
     }
 
     public clear(): void {
-        for (const entry of Array.from(this)) {
-            entry.unparent();
-        }
+        this.entries = [];
+        this.listBox = undefined;
+        // @ts-expect-error ts-for-gir says undefined when it should be null
+        this.child = null;
     }
 }
 
-export class DayEntry extends Adw.Bin {
-    declare private _nameLabel: Gtk.Label;
-    declare private _dateLabel: Gtk.Label;
+export class DayEntry extends Adw.ExpanderRow {
     declare private _image: Gtk.Image;
-    declare private _nightTemperatureLabel: Gtk.Label;
-    declare private _nightImage: Gtk.Image;
-    declare private _nightHumidity: Gtk.Label;
-    declare private _nightWind: Gtk.Label;
-    declare private _morningTemperatureLabel: Gtk.Label;
-    declare private _morningImage: Gtk.Image;
-    declare private _morningHumidity: Gtk.Label;
-    declare private _morningWind: Gtk.Label;
-    declare private _afternoonTemperatureLabel: Gtk.Label;
-    declare private _afternoonImage: Gtk.Image;
-    declare private _afternoonHumidity: Gtk.Label;
-    declare private _afternoonWind: Gtk.Label;
-    declare private _eveningTemperatureLabel: Gtk.Label;
-    declare private _eveningImage: Gtk.Image;
-    declare private _eveningHumidity: Gtk.Label;
-    declare private _eveningWind: Gtk.Label;
+    declare private _precipitationLabel: Gtk.Label;
     declare private _thermometer: Thermometer.Thermometer;
+    declare private _periods: Gtk.Box;
+    declare private _temperatureIcon: Gtk.Image;
+    declare private _humidityIcon: Gtk.Image;
+    declare private _windIcon: Gtk.Image;
 
-    private datetime: GLib.DateTime;
-    private info: PeriodInfos;
-    private maxTemp: number;
-    private minTemp: number;
-    private weekHighestTemp: number;
-    private weekLowestTemp: number;
+    private columns: Gtk.SizeGroup[];
+
+    private day: GLib.DateTime;
+    private summary: string[];
 
     static {
         GObject.registerClass(
             {
                 Template: 'resource:///org/gnome/Weather/day-entry.ui',
                 InternalChildren: [
-                    'nameLabel',
-                    'dateLabel',
                     'image',
+                    'precipitationLabel',
                     'thermometer',
-                    'nightTemperatureLabel',
-                    'nightImage',
-                    'nightHumidity',
-                    'nightWind',
-                    'morningTemperatureLabel',
-                    'morningImage',
-                    'morningHumidity',
-                    'morningWind',
-                    'afternoonTemperatureLabel',
-                    'afternoonImage',
-                    'afternoonHumidity',
-                    'afternoonWind',
-                    'eveningTemperatureLabel',
-                    'eveningImage',
-                    'eveningHumidity',
-                    'eveningWind',
+                    'periods',
+                    'temperatureIcon',
+                    'humidityIcon',
+                    'windIcon',
                 ],
             },
             this
         );
     }
 
-    public constructor(params: {
-        datetime: GLib.DateTime;
-        weekHighestTemp: number;
-        weekLowestTemp: number;
-        maxTemp: number;
-        minTemp: number;
-        day: GWeather.Info;
-        night: GWeather.Info;
-        morning: GWeather.Info;
-        afternoon: GWeather.Info;
-        evening: GWeather.Info;
-    }) {
-        const {
-            datetime,
-            maxTemp,
-            minTemp,
-            weekHighestTemp,
-            weekLowestTemp,
-            day,
-            night,
-            morning,
-            afternoon,
-            evening,
-        } = params;
-
+    public constructor(
+        {day, infos}: DayInfo,
+        weeklyHigh: number,
+        weeklyLow: number
+    ) {
         super();
 
-        this.datetime = datetime;
-        this.info = {
-            day,
-            night,
-            morning,
-            afternoon,
-            evening,
+        this.day = day;
+
+        const temperatures = infos.map(info => Util.getTemp(info));
+        const dailyHigh = Math.max(...temperatures);
+        const dailyLow = Math.min(...temperatures);
+
+        const nearest = (time: GLib.DateTime): GWeather.Info => {
+            const differences = infos.map(info =>
+                Math.abs(
+                    Util.getDateTime(info, day.get_timezone()).difference(time)
+                )
+            );
+            return infos[differences.indexOf(Math.min(...differences))];
         };
-        this.maxTemp = maxTemp;
-        this.minTemp = minTemp;
-        this.weekHighestTemp = weekHighestTemp;
-        this.weekLowestTemp = weekLowestTemp;
-    }
 
-    public vfunc_root(): void {
-        super.vfunc_root();
-
-        const {datetime} = this;
-        const {
-            day: dayInfo,
-            evening: eveningInfo,
-            night: nightInfo,
-            morning: morningInfo,
-            afternoon: afternoonInfo,
-        } = this.info;
-
-        this._nameLabel.label = datetime.format('%a') ?? '';
+        this.title = day.format('%a') ?? '';
         /* Translators: this is the time format for day and month name according to the current locale */
-        const dateFormat = _('%b %e');
-        this._dateLabel.label = datetime.format(dateFormat) ?? '';
+        const date = day.format(_('%b %e')) ?? '';
+        // Neither a gap for a second digit nor a break between day and month
+        this.subtitle = date.trim().replace(/\s+/g, '\u00a0');
 
-        this._image.iconName = `${dayInfo.get_icon_name()}-small`;
-
+        const noon = nearest(Util.getDay(day));
+        this._image.iconName = `${noon.get_icon_name()}-small`;
         this._thermometer.range = new Thermometer.TemperatureRange({
-            dailyLow: this.minTemp,
-            dailyHigh: this.maxTemp,
-            weeklyLow: this.weekLowestTemp,
-            weeklyHigh: this.weekHighestTemp,
+            dailyLow,
+            dailyHigh,
+            weeklyLow,
+            weeklyHigh,
         });
-        this._nightTemperatureLabel.label = Util.getTempString(nightInfo) ?? '';
-        this._nightImage.iconName = nightInfo.get_icon_name() + '-small';
-        this._nightHumidity.label = nightInfo.get_humidity();
-        this.setWindInfo(nightInfo, this._nightWind);
 
-        this._morningTemperatureLabel.label =
-            Util.getTempString(morningInfo) ?? '';
-        this._morningImage.iconName = morningInfo.get_icon_name() + '-small';
-        this._morningHumidity.label = morningInfo.get_humidity();
-        this.setWindInfo(morningInfo, this._morningWind);
+        this.summary = [
+            day.format('%A') ?? '',
+            this.subtitle,
+            Util.getWeatherConditions(noon),
+            /* Translators: read by a screen reader, like "3° to 9°" */
+            _('%s to %s').format(
+                Util.formatTemperature(dailyLow),
+                Util.formatTemperature(dailyHigh)
+            ),
+        ];
+        this.updateAccessible();
 
-        this._afternoonTemperatureLabel.label =
-            Util.getTempString(afternoonInfo) ?? '';
-        this._afternoonImage.iconName =
-            afternoonInfo.get_icon_name() + '-small';
-        this._afternoonHumidity.label = afternoonInfo.get_humidity();
-        this.setWindInfo(afternoonInfo, this._afternoonWind);
-
-        this._eveningTemperatureLabel.label =
-            Util.getTempString(eveningInfo) ?? '';
-        this._eveningImage.iconName = eveningInfo.get_icon_name() + '-small';
-        this._eveningHumidity.label = eveningInfo.get_humidity();
-        this.setWindInfo(eveningInfo, this._eveningWind);
+        this.columns = [
+            this._temperatureIcon,
+            this._humidityIcon,
+            this._windIcon,
+        ].map(icon => {
+            const group = new Gtk.SizeGroup({
+                mode: Gtk.SizeGroupMode.HORIZONTAL,
+            });
+            group.add_widget(icon);
+            return group;
+        });
+        [
+            {name: _('Night'), info: nearest(Util.getNight(day))},
+            {name: _('Morning'), info: nearest(Util.getMorning(day))},
+            {name: _('Afternoon'), info: nearest(Util.getAfternoon(day))},
+            {name: _('Evening'), info: nearest(Util.getEvening(day))},
+        ].forEach(({name, info}) => this.addPeriod(name, info));
     }
 
-    private setWindInfo(info: GWeather.Info, label: Gtk.Label): void {
-        const [ok, speed] = info.get_value_wind(GWeather.SpeedUnit.DEFAULT);
-        if (ok) {
-            label.label = `${speed.toFixed(1)} ${GWeather.speed_unit_to_string(GWeather.SpeedUnit.DEFAULT)}`;
-        } else {
-            /* Fall back to get_wind() */
-            label.label = info.get_wind();
-        }
+    public get thermometer(): Thermometer.Thermometer {
+        return this._thermometer;
+    }
+
+    private addPeriod(name: string, info: GWeather.Info): void {
+        const image = new Gtk.Image({
+            icon_name: `${info.get_icon_name()}-small`,
+            pixel_size: 24,
+        });
+        image.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [Util.getWeatherConditions(info)]
+        );
+
+        const start = new Gtk.Box({spacing: 12, hexpand: true});
+        start.append(image);
+        start.append(new Gtk.Label({label: name, xalign: 0}));
+
+        const end = new Gtk.Box({
+            spacing: 12,
+            hexpand: true,
+            halign: Gtk.Align.END,
+        });
+        [
+            Util.getTempString(info),
+            info.get_humidity(),
+            Util.getWindString(info),
+        ].forEach((text, i) => {
+            const label = new Gtk.Label({
+                label: text,
+                xalign: 1,
+                css_classes: ['numeric'],
+            });
+            this.columns[i].add_widget(label);
+            end.append(label);
+        });
+
+        // With large text the values go below the name
+        const period = new Adw.WrapBox({child_spacing: 12, line_spacing: 4});
+        period.append(start);
+        period.append(end);
+        this._periods.append(period);
+    }
+
+    public setPrecipitation(forecast?: PrecipitationForecast): void {
+        const midnight = getMidnight(this.day);
+        const amount = forecast?.sum(
+            midnight.to_unix(),
+            addDay(midnight).to_unix()
+        );
+
+        this._precipitationLabel.visible = !!forecast;
+        this._precipitationLabel.label =
+            amount === undefined ? '' : Util.formatPrecipitation(amount);
+        if (amount) this._precipitationLabel.remove_css_class('dim-label');
+        else this._precipitationLabel.add_css_class('dim-label');
+
+        this.updateAccessible();
+    }
+
+    private updateAccessible(): void {
+        const parts = [...this.summary];
+        if (this._precipitationLabel.label)
+            parts.push(
+                /* Translators: read by a screen reader; %s is an amount like "1.2 mm" */
+                _('Precipitation %s').format(this._precipitationLabel.label)
+            );
+
+        this.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [parts.join(', ')]
+        );
     }
 }

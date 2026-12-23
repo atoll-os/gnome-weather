@@ -16,7 +16,6 @@
 // with Gnome Weather; if not, write to the Free Software Foundation,
 // Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
@@ -26,16 +25,17 @@ import Graphene from 'gi://Graphene';
 import Adw from 'gi://Adw';
 
 import * as Util from '../misc/util.js';
+import {PrecipitationForecast} from '../shared/precipitation.js';
 
 // In microseconds
 const ONE_HOUR = 60 * 60 * 1000 * 1000;
 const TWENTY_FOUR_HOURS = 24 * ONE_HOUR;
 
-export class HourlyForecastBox extends Gtk.Box {
-    private _hasForecastInfo: boolean;
+const LINE_WIDTH = 2;
+const SMOOTHNESS = 0.4;
 
-    private hourlyInfo: GWeather.Info[];
-    private settings: Gio.Settings;
+export class HourlyForecastBox extends Gtk.Box {
+    private entries: HourEntry[];
 
     static {
         GObject.registerClass(this);
@@ -46,18 +46,15 @@ export class HourlyForecastBox extends Gtk.Box {
             orientation: Gtk.Orientation.HORIZONTAL,
             spacing: 0,
             name: 'hourly-forecast-box',
+            accessible_role: Gtk.AccessibleRole.LIST,
         });
 
         this.update_property(
             [Gtk.AccessibleProperty.LABEL],
             [_('Hourly Forecast')]
         );
-        this.settings = new Gio.Settings({
-            schema_id: 'org.gnome.desktop.interface',
-        });
 
-        this.hourlyInfo = [];
-        this._hasForecastInfo = false;
+        this.entries = [];
     }
 
     // Ensure that infos are sufficiently spaced, and
@@ -69,91 +66,39 @@ export class HourlyForecastBox extends Gtk.Box {
     ): GWeather.Info[] {
         const ret = [forecastInfo, ...infos].filter(info => {
             const [, date] = info.get_value_update();
-            const datetime = GLib.DateTime.new_from_unix_utc(date).to_timezone(
-                now.get_timezone()
-            );
+            const datetime = Util.toTimeZone(date, now.get_timezone());
 
             // Show the previous hour's forecast until 30 minutes in
-            if (datetime) {
-                if (datetime.difference(now) <= -ONE_HOUR / 2) return false;
+            if (datetime.difference(now) <= -ONE_HOUR / 2) return false;
 
-                if (datetime.difference(now) >= TWENTY_FOUR_HOURS) return false;
-            }
-
-            return true;
+            return datetime.difference(now) < TWENTY_FOUR_HOURS;
         });
 
         return ret;
     }
 
-    public update(info: GWeather.Info): void {
-        const forecasts = info.get_forecast_list();
+    public update(info: GWeather.Info, tz: GLib.TimeZone): void {
+        this.clear();
 
-        const coords = info.location.get_coords();
-        const nearestCity = GWeather.Location.get_world()?.find_nearest_city(
-            coords[0],
-            coords[1]
-        );
-        const tz = nearestCity?.get_timezone();
+        const now = GLib.DateTime.new_now(tz);
+        const hourlyInfo = this.preprocess(now, info, info.get_forecast_list());
 
-        if (tz) {
-            const now = GLib.DateTime.new_now(tz);
+        hourlyInfo.forEach((info, i) => {
+            if (i > 0) this.addSeparator();
 
-            const hourlyInfo = this.preprocess(now, info, forecasts);
+            // An observation is often older than half an hour
+            const entry = new HourEntry(info, tz, info === hourlyInfo[0]);
+            this.entries.push(entry);
+            this.append(entry);
+        });
 
-            if (hourlyInfo.length > 0) {
-                for (let i = 0; i < hourlyInfo.length; i++) {
-                    const info = hourlyInfo[i];
-                    const isNow = i === 0;
-                    this.addHourEntry(info, tz, isNow);
-
-                    if (i < hourlyInfo.length - 1) this.addSeparator();
-                }
-            } else {
-                const label = new Gtk.Label({
-                    label: _('Forecast not Available'),
-                    use_markup: true,
-                    visible: true,
-                });
-                this.prepend(label);
-            }
-
-            this.hourlyInfo = hourlyInfo;
-        }
+        if (hourlyInfo.length === 0)
+            this.append(new Gtk.Label({label: _('Forecast not Available')}));
     }
 
-    private addHourEntry(
-        info: GWeather.Info,
-        tz: GLib.TimeZone | null,
-        now: boolean
-    ): void {
-        let timeLabel: string | undefined;
-
-        const [, date] = info.get_value_update();
-        const datetime = tz
-            ? (GLib.DateTime.new_from_unix_utc(date).to_timezone(tz) ??
-              undefined)
-            : undefined;
-
-        if (now) {
-            timeLabel = _('Now');
-        } else {
-            const timeSetting = this.settings.get_string('clock-format');
-            let timeFormat = null;
-
-            if (timeSetting == '12h')
-                /* Translators: this is a time format without date used for AM/PM */
-                timeFormat = _('%l∶%M %p');
-            else timeFormat = '%R';
-
-            timeLabel = datetime?.format(timeFormat) ?? undefined;
-        }
-
-        const hourEntry = new HourEntry(timeLabel, info);
-
-        this.append(hourEntry);
-
-        this._hasForecastInfo = true;
+    /** Undefined means that it is not known, which must not look like zero. */
+    public setPrecipitation(forecast?: PrecipitationForecast): void {
+        for (const entry of this.entries) entry.setPrecipitation(forecast);
     }
 
     private addSeparator(): void {
@@ -165,150 +110,110 @@ export class HourlyForecastBox extends Gtk.Box {
     }
 
     public clear(): void {
+        this.entries = [];
         for (const w of Array.from(this)) {
             this.remove(w);
         }
     }
 
-    public hasForecastInfo(): boolean {
-        return this._hasForecastInfo;
+    public vfunc_snapshot(snapshot: Gtk.Snapshot): void {
+        this.snapshotChart(snapshot);
+        super.vfunc_snapshot(snapshot);
     }
 
-    public vfunc_snapshot(snapshot: Gtk.Snapshot): void {
-        const allocation = this.get_allocation();
-
-        const rect = new Graphene.Rect();
-        rect.init(0, 0, allocation.width, allocation.height);
-
-        const cr = snapshot.append_cairo(rect);
-        const temps = this.hourlyInfo.map(info => Util.getTemp(info));
+    // The curve goes through the space the entries leave for it, wherever the
+    // size of the text and the direction of the script put that.
+    private snapshotChart(snapshot: Gtk.Snapshot): void {
+        const temps = this.entries.map(entry => entry.temperature);
+        const areas = this.entries.map(entry => entry.getChartArea(this));
+        if (temps.length === 0) return;
 
         const maxTemp = Math.max(...temps);
         const minTemp = Math.min(...temps);
+        const range = maxTemp - minTemp;
 
-        let values;
-        if (minTemp != maxTemp) {
-            values = temps.map(t => (t - minTemp) / (maxTemp - minTemp));
-        } else {
-            values = temps.map(t => t / 2);
+        const points = areas.map((area, i) => {
+            const value = range > 0 ? (temps[i] - minTemp) / range : 0.5;
+            const height = area.bottom - area.top - LINE_WIDTH;
+            return {
+                x: area.x,
+                y: area.top + LINE_WIDTH / 2 + (1 - value) * height,
+            };
+        });
+        // cairo draws from the left also where the text goes to the left
+        if (this.get_direction() === Gtk.TextDirection.RTL) points.reverse();
+
+        const width = this.get_width();
+        const base = areas[0].base;
+
+        // As if the hours before and after were as warm
+        points.unshift({x: Math.min(0, -points[0].x), y: points[0].y});
+        const last = points[points.length - 1];
+        points.push({x: 2 * width - last.x, y: last.y});
+
+        const slopes = points.map((_point, i) => {
+            const before = points[Math.max(i - 1, 0)];
+            const after = points[Math.min(i + 1, points.length - 1)];
+            return (after.y - before.y) / (after.x - before.x);
+        });
+
+        const rect = new Graphene.Rect();
+        rect.init(0, 0, width, base);
+        snapshot.push_clip(rect);
+        const cr = snapshot.append_cairo(rect);
+
+        cr.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++) {
+            const from = points[i - 1];
+            const to = points[i];
+            const gap = (to.x - from.x) * SMOOTHNESS;
+            const fromGap = Math.cos(Math.atan(slopes[i - 1])) * gap;
+            const toGap = Math.cos(Math.atan(slopes[i])) * gap;
+
+            cr.curveTo(
+                from.x + fromGap,
+                from.y + slopes[i - 1] * fromGap,
+                to.x - toGap,
+                to.y - slopes[i] * toGap,
+                to.x,
+                to.y
+            );
         }
 
-        const width = this.get_allocated_width();
-        const height = this.get_allocated_height();
-
-        const entryWidth = 75;
-        const separatorWidth = 1;
-
-        const lineWidth = 2;
-
-        const entryImageY = 56,
-            entryImageHeight = 32;
-        const entryTemperatureLabelHeight = 19;
-
-        const spacing = 18;
-
-        const graphMinY =
-            lineWidth / 2 + entryImageY + entryImageHeight + spacing;
-        const graphMaxY =
-            height -
-            lineWidth / 2 -
-            spacing -
-            entryTemperatureLabelHeight -
-            spacing;
-        const graphHeight = graphMaxY - graphMinY;
-
-        const pointsGap = entryWidth + separatorWidth;
-
-        const [, strokeColor] = this.get_style_context().lookup_color(
+        const context = this.get_style_context();
+        const [, strokeColor] = context.lookup_color(
             'weather_temp_chart_stroke_color'
         );
         Gdk.cairo_set_source_rgba(cr, strokeColor);
-
-        const yCords = [];
-        for (let i = 0; i < values.length; i++)
-            yCords.push(graphMinY + (1 - values[i]) * graphHeight);
-
-        const gradients = [];
-        const gradientAngles = [];
-        for (let i = 0; i < yCords.length; i++) {
-            let prevVal = yCords[i];
-            let nextVal = prevVal;
-            if (i > 0) prevVal = yCords[i - 1];
-            if (i < yCords.length - 1) nextVal = yCords[i + 1];
-
-            gradients.push((nextVal - prevVal) / (2 * pointsGap));
-            gradientAngles.push(
-                Math.atan((nextVal - prevVal) / (pointsGap * 2))
-            );
-        }
-
-        let x = -pointsGap / 2;
-
-        cr.moveTo(x, yCords[0]);
-        const smoothnessVal = 0.4;
-
-        for (let i = 0; i < yCords.length + 1; i++) {
-            let xDistPrev = pointsGap * smoothnessVal;
-            if (i > 0)
-                xDistPrev =
-                    Math.cos(gradientAngles[i - 1]) * pointsGap * smoothnessVal;
-
-            let xDistCurrent = pointsGap * smoothnessVal;
-            if (i < yCords.length)
-                xDistCurrent =
-                    Math.cos(gradientAngles[i]) * pointsGap * smoothnessVal;
-
-            const prevYcord = i > 0 ? yCords[i - 1] : yCords[i];
-            const prevGrad = i > 0 ? gradients[i - 1] : 0;
-
-            const currYcord = i < yCords.length ? yCords[i] : yCords[i - 1];
-            const currGrad = i < yCords.length ? gradients[i] : 0;
-
-            const pt1 = [x + xDistPrev, prevYcord + prevGrad * xDistPrev];
-            const pt2 = [
-                x + pointsGap - xDistCurrent,
-                currYcord - currGrad * xDistCurrent,
-            ];
-
-            cr.curveTo(
-                pt1[0],
-                pt1[1],
-                pt2[0],
-                pt2[1],
-                x + pointsGap,
-                currYcord
-            );
-
-            x += pointsGap;
-        }
-
-        cr.lineTo(
-            width,
-            graphMinY + (1 - values[values.length - 1]) * graphHeight
-        );
-
-        cr.setLineWidth(lineWidth);
+        cr.setLineWidth(LINE_WIDTH);
         cr.strokePreserve();
 
-        const [, fillColor] = this.get_style_context().lookup_color(
+        const [, fillColor] = context.lookup_color(
             'weather_temp_chart_fill_color'
         );
-
         Gdk.cairo_set_source_rgba(cr, fillColor);
-
-        cr.lineTo(width, height);
-        cr.lineTo(0, height);
+        cr.lineTo(points[points.length - 1].x, base);
+        cr.lineTo(points[0].x, base);
         cr.fill();
 
-        super.vfunc_snapshot(snapshot);
         cr.$dispose();
+        snapshot.pop();
     }
 }
 
 export class HourEntry extends Adw.Bin {
     declare private _timeLabel: Gtk.Label;
     declare private _image: Gtk.Image;
+    declare private _chart: Gtk.Widget;
     declare private _forecastTemperatureLabel: Gtk.Label;
+    declare private _precipitationLabel: Gtk.Label;
+    declare private _probabilityLabel: Gtk.Label;
+    declare private _windLabel: Gtk.Label;
+
+    private info: GWeather.Info;
+    private isNow: boolean;
+
+    public readonly temperature: number;
 
     static {
         GObject.registerClass(
@@ -317,7 +222,11 @@ export class HourEntry extends Adw.Bin {
                 InternalChildren: [
                     'timeLabel',
                     'image',
+                    'chart',
                     'forecastTemperatureLabel',
+                    'precipitationLabel',
+                    'probabilityLabel',
+                    'windLabel',
                 ],
             },
             this
@@ -325,14 +234,94 @@ export class HourEntry extends Adw.Bin {
     }
 
     public constructor(
-        timeLabel: string | undefined,
         info: GWeather.Info,
+        tz: GLib.TimeZone,
+        isNow: boolean,
         params?: Partial<Adw.Bin.ConstructorProps>
     ) {
         super(params);
 
-        this._timeLabel.label = timeLabel ?? '';
+        this.info = info;
+        this.isNow = isNow;
+        this.temperature = Util.getTemp(info);
+
+        this._timeLabel.label = isNow
+            ? _('Now')
+            : Util.formatTime(Util.getDateTime(info, tz));
         this._image.iconName = info.get_icon_name() + '-small';
         this._forecastTemperatureLabel.label = Util.getTempString(info) ?? '';
+        this._windLabel.label = Util.getWindString(info);
+
+        this.updateAccessible();
+    }
+
+    public setPrecipitation(forecast?: PrecipitationForecast): void {
+        const [, time] = this.info.get_value_update();
+        const hour = this.isNow ? undefined : forecast?.hourBefore(time);
+
+        // Kept as an empty line where only this hour is not known
+        this._precipitationLabel.visible = !!forecast;
+        this._precipitationLabel.label = hour
+            ? Util.formatPrecipitation(hour.amount)
+            : '';
+        if (hour?.amount)
+            this._precipitationLabel.remove_css_class('dim-label');
+        else this._precipitationLabel.add_css_class('dim-label');
+
+        this._probabilityLabel.visible = !!forecast?.hasProbability;
+        this._probabilityLabel.label =
+            hour?.probability === undefined
+                ? ''
+                : /* Translators: the chance of rain, like "80 %" */
+                  _('%d %%').format(Math.round(hour.probability));
+
+        this.updateAccessible();
+    }
+
+    // One sentence for the hour instead of six numbers without a name
+    private updateAccessible(): void {
+        const parts = [
+            this._timeLabel.label,
+            Util.getWeatherConditions(this.info),
+            this._forecastTemperatureLabel.label,
+        ];
+        if (this._precipitationLabel.label)
+            parts.push(
+                /* Translators: read by a screen reader; %s is an amount like "1.2 mm" */
+                _('Precipitation %s').format(this._precipitationLabel.label)
+            );
+        if (this._probabilityLabel.label)
+            parts.push(
+                /* Translators: read by a screen reader; %s is like "80 %" */
+                _('Chance of rain %s').format(this._probabilityLabel.label)
+            );
+        if (this._windLabel.label)
+            parts.push(
+                /* Translators: read by a screen reader; %s is a speed like "12 km/h" */
+                _('Wind %s').format(this._windLabel.label)
+            );
+
+        this.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [parts.join(', ')]
+        );
+    }
+
+    /** Where the curve goes: from top to bottom, and filled down to the base. */
+    public getChartArea(parent: Gtk.Widget): {
+        x: number;
+        top: number;
+        bottom: number;
+        base: number;
+    } {
+        const [, chart] = this._chart.compute_bounds(parent);
+        const [, label] = this._forecastTemperatureLabel.compute_bounds(parent);
+
+        return {
+            x: chart.get_x() + chart.get_width() / 2,
+            top: chart.get_y(),
+            bottom: chart.get_y() + chart.get_height(),
+            base: label.get_y() + label.get_height() + 6,
+        };
     }
 }

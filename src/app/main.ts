@@ -23,6 +23,7 @@ import 'gi://GObject?version=2.0';
 import 'gi://Gtk?version=4.0';
 import 'gi://Adw?version=1';
 import 'gi://GWeather?version=4.0';
+import 'gi://Soup?version=3.0';
 
 import * as system from 'system';
 
@@ -35,6 +36,9 @@ pkg.initGettext();
 
 declare global {
     function ngettext(msgid: string, msgid_plural: string, n: number): string;
+    /** From the build option `priel` */
+    // eslint-disable-next-line no-var
+    var HAVE_PRIEL: boolean | undefined;
     function getApp(): WeatherApplication | undefined;
 }
 

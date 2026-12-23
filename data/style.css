@@ -6,29 +6,9 @@
 
 @define-color weather_thermometer_high_color @yellow_5;
 @define-color weather_thermometer_low_color @blue_5;
-@define-color weather_forecast_color #ae7b03;
-
-#places-label {
-    font-weight: bold;
-}
-
-#temperature-label {
-    font-size: 32pt;
-    font-weight: 900;
-    margin-left: 9px;
-}
-
-.content-view.cell {
-    font-weight: bold;
-}
-
-#locationEntry {
-    margin: 6px;
-}
-
-.weather-popover {
-    margin-top: 6px;
-}
+@define-color weather_forecast_color #8f6400;
+@define-color weather_precipitation_color @blue_5;
+@define-color weather_scale_track_color alpha(black, 0.1);
 
 .forecast-card {
     transition: border-radius 100ms ease-out;
@@ -38,25 +18,9 @@
     background-color: var(--card-shade-color);
 }
 
-#conditions-grid,
-#attributionGrid {
-    margin-left: 18px;
-    margin-right: 18px;
-}
-
-#weather-page .small .forecast-card {
-    margin-left: 0;
-    margin-right: 0;
-    border-radius: 0;
-}
-
 .forecast-temperature-label {
     font-weight: bold;
     color: @weather_forecast_color;
-}
-
-WeatherThermometer {
-    margin-bottom: 12px;
 }
 
 WeatherThermometer > label.high {
@@ -69,14 +33,6 @@ WeatherThermometer > label.low {
     color: @weather_thermometer_low_color;
 }
 
-.forecast-button {
-    margin: 0 12px;
-}
-
-.forecast-graphic {
-    margin: 18px;
-}
-
 button.osd.circular {
     border-radius: 9999px;
     min-width: 24px;
@@ -87,9 +43,88 @@ button.osd.circular > image {
     padding: 12px;
 }
 
-image.circular {
-    min-width: 34px;
-    min-height: 34px;
+#temperature-label {
+    font-size: 32pt;
+    font-weight: 900;
+}
+
+#conditions-grid {
+    margin: 6px;
+}
+
+#locationEntry {
+    margin: 6px 12px;
+}
+
+.precipitation:not(.dim-label) {
+    color: @weather_precipitation_color;
+    font-weight: bold;
+}
+
+#search-list-view {
+    padding: 0 6px 12px;
+}
+
+#search-list-view > row {
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 9px;
+}
+
+.forecast-missing {
+    padding: 24px;
+}
+
+.detail {
+    padding: 12px;
+}
+
+.details > flowboxchild {
     padding: 0;
-    border-radius: 9999px;
+}
+
+/* The content reaches the edges, so that it can be swiped as a whole */
+.place-row {
+    padding: 0;
+}
+
+.place {
+    padding: 6px 6px 6px 12px;
+    min-height: 48px;
+}
+
+.place:dir(rtl) {
+    padding: 6px 12px 6px 6px;
+}
+
+.place-row.dragged {
+    opacity: 0.4;
+}
+
+.place-row .drag-handle {
+    min-width: 24px;
+    min-height: 48px;
+}
+
+/* For fingers: nothing to touch is smaller than 48 px */
+.narrow headerbar button,
+.narrow .toolbar button,
+.narrow .place-row button,
+.narrow #locationEntry entry,
+.narrow banner button,
+.narrow button.pill,
+.narrow button.osd.circular {
+    min-height: 48px;
+}
+
+.narrow button.osd.circular {
+    min-width: 48px;
+}
+
+.narrow headerbar button.image-button,
+.narrow headerbar menubutton > button,
+.narrow .toolbar button.image-button,
+.narrow .place-row button {
+    min-width: 48px;
+    padding: 0;
 }

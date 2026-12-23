@@ -4,6 +4,8 @@ imports.package.init({ name: "@APP_ID@",
                         prefix: "@prefix@",
                         libdir: "@libdir@" });
 
+globalThis.HAVE_PRIEL = @HAVE_PRIEL@;
+
 import(`resource:///org/gnome/Weather/js/app/main.js`).catch(error => {
     console.error(error);
     imports.system.exit(1);
