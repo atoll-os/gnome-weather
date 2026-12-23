@@ -143,7 +143,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     public showDefault(): void {
         this._refreshRevealer.reveal_child = false;
 
-        const mostRecent = this.model.getRecent();
+        const mostRecent = this.model.getSelectedLocation();
         if (mostRecent) this.showInfo(mostRecent);
         else this.showSearch();
     }

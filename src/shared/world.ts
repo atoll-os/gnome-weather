@@ -23,11 +23,25 @@ import GWeather from 'gi://GWeather';
 
 import * as Util from '../misc/util.js';
 
-type GWeatherInfoData = GWeather.Info & {
-    _isCurrentLocation?: boolean;
-    _loadingId?: number;
+/** Every place is asked for its weather at the start, so there is an end. */
+export const MAX_LOCATIONS = 10;
+
+export type GWeatherInfoData = GWeather.Info & {
+    /** Names the place in the target of an action, as long as the app runs */
+    _id?: string;
+    _loading?: boolean;
+    /** When the weather was loaded, in ms; undefined if it never was */
+    _updated?: number;
+    /** The last try to load it did not work */
+    _failed?: boolean;
 };
 
+/**
+ * The places, in the order the person gave them.
+ *
+ * The current location comes first, but is only in the list for as long as the
+ * app runs. If it is one of the places, it stays where that is.
+ */
 export class WorldModel extends GObject.Object {
     private world?: GWeather.Location;
     private settings: Gio.Settings;
@@ -35,9 +49,11 @@ export class WorldModel extends GObject.Object {
     private loadingCount: number;
     private currentLocationInfo?: GWeatherInfoData;
     private selectedLocation?: GWeatherInfoData;
+    private selectCurrentLocation: boolean;
     private infoList: GWeatherInfoData[];
     private allInfos: GWeatherInfoData[];
     private queueSaveSettingsId?: number;
+    private nextId: number;
 
     static {
         GObject.registerClass(
@@ -46,6 +62,8 @@ export class WorldModel extends GObject.Object {
                     'selected-location-changed': {
                         param_types: [GWeather.Info.$gtype],
                     },
+                    'info-loading': {param_types: [GWeather.Info.$gtype]},
+                    'info-updated': {param_types: [GWeather.Info.$gtype]},
                 },
                 Properties: {
                     loading: GObject.ParamSpec.boolean(
@@ -71,10 +89,11 @@ export class WorldModel extends GObject.Object {
         this.providers = Util.getEnabledProviders();
 
         this.loadingCount = 0;
+        this.nextId = 0;
+        this.selectCurrentLocation = false;
 
         this.infoList = [];
         this.allInfos = [];
-        this.getAll();
     }
 
     public get length(): number {
@@ -82,90 +101,64 @@ export class WorldModel extends GObject.Object {
     }
 
     public getAll(): GWeatherInfoData[] {
-        // Ensure the current location and selected location are returned first...
-        const infos = [...this.infoList].filter(
-            info =>
-                !this.isCurrentLocation(info) && !this.isSelectedLocation(info)
-        );
-
-        if (this.currentLocationInfo) infos.unshift(this.currentLocationInfo);
-
-        if (
-            this.selectedLocation &&
-            this.currentLocationInfo !== this.selectedLocation
-        ) {
-            infos.unshift(this.selectedLocation);
-        }
-
-        this.allInfos = infos;
-        return infos;
+        return this.allInfos;
     }
 
-    public getAtIndex(index: number): GWeatherInfoData {
-        if (this.selectedLocation) {
-            if (index == 0) return this.selectedLocation;
-            else index--;
-        }
-        if (this.currentLocationInfo) {
-            if (index == 1) return this.currentLocationInfo;
-            else index--;
-        }
+    public getAtIndex(index: number): GWeatherInfoData | undefined {
+        return this.allInfos[index];
+    }
 
-        return this.infoList[index];
+    public getById(id: string): GWeatherInfoData | undefined {
+        return this.allInfos.find(info => info._id === id);
     }
 
     public getCurrentLocation(): GWeatherInfoData | undefined {
         return this.currentLocationInfo;
     }
 
-    public currentLocationChanged(location?: GWeather.Location): void {
-        if (location) {
-            this.currentLocationInfo = this.buildInfo(location);
-            this.addCurrentLocation(this.currentLocationInfo);
-            this.invalidate();
-        }
+    public getSelectedLocation(): GWeatherInfoData | undefined {
+        return this.selectedLocation;
     }
 
-    public getRecent(): GWeatherInfoData | undefined {
-        if (this.infoList.length > 0) return this.infoList[0];
-        else return undefined;
+    /** Whether there is room for another place. */
+    public get full(): boolean {
+        return this.infoList.length >= MAX_LOCATIONS;
     }
 
     public load(): void {
-        let locations: GLib.Variant[] = this.settings
+        const locations: GLib.Variant[] = this.settings
             .get_value('locations')
             .deep_unpack();
 
-        if (locations.length > 10) {
-            locations = locations.slice(0, 10).filter(location => !!location);
-            this.settings.set_value(
-                'locations',
-                new GLib.Variant('av', locations)
-            );
-        }
-
-        let info = null;
-        for (let i = locations.length - 1; i >= 0; i--) {
-            const variant = locations[i];
+        for (const variant of locations.slice(0, MAX_LOCATIONS)) {
             const location = this.world?.deserialize(variant);
 
-            if (location) {
-                info = this.addLocationInternal(location);
+            if (location && !this.find(location)) {
+                const info = this.buildInfo(location);
+                this.infoList.push(info);
+                this.updateInfo(info);
             }
         }
 
-        if (info) {
-            this.setSelectedLocation(info);
-        }
-
+        // -1 is the current location, which is not known yet
+        const selected = this.settings.get_int('selected-location');
+        this.selectCurrentLocation = selected < 0;
         this.invalidate();
+        this.select(this.infoList[Math.max(0, selected)] ?? this.infoList[0]);
     }
 
     private invalidate(): void {
-        this.getAll();
+        const removed = this.allInfos.length;
+        const current = this.currentLocationInfo;
+
+        this.allInfos =
+            current && !this.infoList.includes(current)
+                ? [current, ...this.infoList]
+                : [...this.infoList];
+
         // @ts-expect-error ts-for-gir doesn't know how to handle interfaces
         // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-        this.items_changed(0, this.allInfos.length, this.allInfos.length);
+        this.items_changed(0, removed, this.allInfos.length);
     }
 
     private updateLoadingCount(delta: number): void {
@@ -176,30 +169,58 @@ export class WorldModel extends GObject.Object {
         if (wasLoading != isLoading) this.notify('loading');
     }
 
-    public updateInfo(info: GWeather.Info & {_loadingId?: number}): void {
-        if (info._loadingId) return;
+    public updateInfo(info: GWeatherInfoData): void {
+        if (info._loading) return;
 
-        info._loadingId = info.connect('updated', info => {
-            if (info._loadingId) {
-                info.disconnect(info._loadingId);
-                info._loadingId = 0;
-            }
-
-            this.updateLoadingCount(-1);
-        });
-
-        info.update();
+        info._loading = true;
         this.updateLoadingCount(+1);
+        this.emit('info-loading', info);
+        info.update();
+    }
+
+    /** Loads what is older than an age in ms, or could not be loaded. */
+    public updateOlderThan(age: number): void {
+        const now = Date.now();
+
+        for (const info of this.allInfos) {
+            if (info._failed || now - (info._updated ?? now) > age)
+                this.updateInfo(info);
+        }
+    }
+
+    // Also when a unit was changed
+    private onInfoUpdated(info: GWeatherInfoData): void {
+        const wasLoading = !!info._loading;
+
+        info._failed = !info.is_valid();
+        if (wasLoading && !info._failed) info._updated = Date.now();
+
+        this.finishLoading(info);
+        this.emit('info-updated', info);
+    }
+
+    private finishLoading(info: GWeatherInfoData): void {
+        if (!info._loading) return;
+
+        info._loading = false;
+        this.updateLoadingCount(-1);
     }
 
     public get loading(): boolean {
         return this.loadingCount > 0;
     }
 
-    public setSelectedLocation(info: GWeather.Info): void {
-        const newInfo = this.addNewLocation(info.get_location());
-        this.selectedLocation = newInfo;
-        this.emit('selected-location-changed', info);
+    public setSelectedLocation(info: GWeatherInfoData): void {
+        this.selectCurrentLocation = false;
+        this.select(info);
+        this.queueSaveSettings();
+    }
+
+    private select(info?: GWeatherInfoData): void {
+        if (this.selectedLocation === info) return;
+
+        this.selectedLocation = info;
+        this.emit('selected-location-changed', info ?? null);
     }
 
     public isSelectedLocation(info: GWeather.Info): boolean {
@@ -210,15 +231,99 @@ export class WorldModel extends GObject.Object {
         return !!this.currentLocationInfo && this.currentLocationInfo === info;
     }
 
-    public addNewLocation(newLocation: GWeather.Location): GWeatherInfoData {
-        const info: GWeatherInfoData = this.addLocationInternal(newLocation);
-        this.selectedLocation = info;
-        info._isCurrentLocation = false;
+    /** Whether a place was added by the person, who can move and remove it. */
+    public isSaved(info: GWeatherInfoData): boolean {
+        return this.infoList.includes(info);
+    }
 
+    private find(location: GWeather.Location): GWeatherInfoData | undefined {
+        return this.infoList.find(info => info.get_location().equal(location));
+    }
+
+    /**
+     * Adds a place at the end and selects it. Returns undefined if it is a new
+     * one and there is no room left.
+     */
+    public addNewLocation(
+        location: GWeather.Location
+    ): GWeatherInfoData | undefined {
+        let info = this.find(location);
+
+        if (!info) {
+            if (this.full) return undefined;
+
+            if (this.currentLocationInfo?.get_location().equal(location)) {
+                info = this.currentLocationInfo;
+            } else {
+                info = this.buildInfo(location);
+                this.updateInfo(info);
+            }
+
+            this.infoList.push(info);
+            this.invalidate();
+        }
+
+        this.setSelectedLocation(info);
+        return info;
+    }
+
+    /** Returns where the place was, for restoreLocation(). */
+    public removeLocation(info: GWeatherInfoData): number {
+        const index = this.infoList.indexOf(info);
+        if (index < 0) return -1;
+
+        this.finishLoading(info);
+        this.infoList.splice(index, 1);
         this.invalidate();
 
+        // The current location stays, at its own place
+        if (this.isSelectedLocation(info) && !this.allInfos.includes(info)) {
+            this.select(
+                this.infoList[Math.min(index, this.infoList.length - 1)] ??
+                    this.allInfos[0]
+            );
+        }
+
         this.queueSaveSettings();
-        return info;
+        return index;
+    }
+
+    /** Takes the removal of a place back. */
+    public restoreLocation(info: GWeatherInfoData, index: number): boolean {
+        if (this.find(info.get_location())) return true;
+        if (this.full) return false;
+
+        this.infoList.splice(index, 0, info);
+        this.invalidate();
+        if (!this.selectedLocation) this.select(info);
+        if (!info._updated) this.updateInfo(info);
+
+        this.queueSaveSettings();
+        return true;
+    }
+
+    /** Moves a place to where another one is. */
+    public moveLocation(
+        info: GWeatherInfoData,
+        target?: GWeatherInfoData
+    ): void {
+        const from = this.infoList.indexOf(info);
+        const to = target ? this.infoList.indexOf(target) : -1;
+        if (from < 0 || to < 0 || from === to) return;
+
+        this.infoList.splice(from, 1);
+        this.infoList.splice(to, 0, info);
+        this.invalidate();
+        this.queueSaveSettings();
+    }
+
+    /** The place before (-1) or after (1) one in the person's order. */
+    public getNeighbour(
+        info: GWeatherInfoData,
+        offset: -1 | 1
+    ): GWeatherInfoData | undefined {
+        const index = this.infoList.indexOf(info);
+        return index < 0 ? undefined : this.infoList[index + offset];
     }
 
     private queueSaveSettings(): void {
@@ -235,20 +340,21 @@ export class WorldModel extends GObject.Object {
     private saveSettingsInternal(): void {
         const locations = [];
 
-        for (const info of this.allInfos) {
-            if (!info._isCurrentLocation) {
-                let serialized = null;
-                try {
-                    serialized = info.location.serialize();
-                } catch (error) {
-                    console.error(error);
-                }
-
-                if (serialized) locations.push(serialized);
+        for (const info of this.infoList) {
+            try {
+                locations.push(info.get_location().serialize());
+            } catch (error) {
+                console.error(error);
             }
         }
 
         this.settings.set_value('locations', new GLib.Variant('av', locations));
+        this.settings.set_int(
+            'selected-location',
+            this.selectedLocation
+                ? this.infoList.indexOf(this.selectedLocation)
+                : 0
+        );
     }
 
     public saveSettingsNow(): void {
@@ -260,90 +366,60 @@ export class WorldModel extends GObject.Object {
         this.saveSettingsInternal();
     }
 
-    public addCurrentLocation(info: GWeatherInfoData): void {
-        if (this.infoList.includes(info)) return;
+    public currentLocationChanged(location?: GWeather.Location): void {
+        if (!location) return;
 
-        const existingInfo = this.infoList.find(i =>
-            i.get_location().equal(info.location)
-        );
-        if (existingInfo) {
-            this.currentLocationInfo = existingInfo;
+        const old = this.currentLocationInfo;
+        if (old?.get_location().equal(location)) return;
+
+        // An old one that is not one of the places goes
+        const goes = !!old && !this.infoList.includes(old);
+        const wasSelected = goes && this.selectedLocation === old;
+        if (goes) this.finishLoading(old);
+
+        const saved = this.find(location);
+        const info = saved ?? this.buildInfo(location);
+        this.currentLocationInfo = info;
+        if (!saved) this.updateInfo(info);
+        this.invalidate();
+
+        if (wasSelected || this.selectCurrentLocation || !this.selectedLocation)
+            this.select(info);
+        this.selectCurrentLocation = false;
+    }
+
+    /** The location was turned off. */
+    public forgetCurrentLocation(): void {
+        const old = this.currentLocationInfo;
+        if (!old) return;
+
+        this.currentLocationInfo = undefined;
+        if (this.infoList.includes(old)) {
+            this.invalidate();
             return;
         }
 
-        info._isCurrentLocation = true;
-        this.addInfoInternal(info);
-    }
+        this.finishLoading(old);
+        this.invalidate();
 
-    public removeLocation(oldInfo?: GWeatherInfoData): void {
-        this.removeLocationInternal(oldInfo);
-    }
-
-    private removeLocationInternal(oldInfo?: GWeatherInfoData): void {
-        if (!oldInfo) return;
-
-        if (oldInfo._loadingId) {
-            oldInfo.disconnect(oldInfo._loadingId);
-            oldInfo._loadingId = 0;
-            this.updateLoadingCount(-1);
+        if (this.selectedLocation === old) {
+            this.selectCurrentLocation = true;
+            this.select(this.infoList[0]);
         }
-
-        if (oldInfo == this.currentLocationInfo)
-            this.currentLocationInfo = undefined;
-
-        for (let i = 0; i < this.allInfos.length; i++) {
-            if (this.allInfos[i] == oldInfo) {
-                // @ts-expect-error ts-for-gir doesn't know how to handle interfaces
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-                this.items_changed(i, 1, 0);
-                break;
-            }
-        }
-        for (let i = 0; i < this.infoList.length; i++) {
-            if (this.infoList[i] == oldInfo) {
-                this.infoList.splice(i, 1);
-                break;
-            }
-        }
-
-        this.getAll();
-        this.queueSaveSettings();
     }
 
     public buildInfo(location: GWeather.Location): GWeatherInfoData {
-        return new GWeather.Info({
+        const info: GWeatherInfoData = new GWeather.Info({
             application_id: pkg.name,
             contact_info:
                 'https://gitlab.gnome.org/GNOME/gnome-weather/-/raw/master/gnome-weather.doap',
             location,
             enabled_providers: this.providers,
         });
-    }
 
-    private addLocationInternal(
-        newLocation: GWeather.Location
-    ): GWeatherInfoData {
-        const existingInfo = this.infoList.find(info =>
-            info.get_location().equal(newLocation)
-        );
-        if (existingInfo) return existingInfo;
-
-        const info = this.buildInfo(newLocation);
-        this.addInfoInternal(info);
-
+        info._id = `${this.nextId++}`;
+        info.connect('updated', () => this.onInfoUpdated(info));
         return info;
-    }
-
-    private addInfoInternal(info: GWeather.Info): void {
-        this.infoList.unshift(info);
-        this.updateInfo(info);
-
-        if (this.infoList.length > 10) {
-            const oldInfo = this.infoList.pop();
-            if (oldInfo) {
-                this.removeLocationInternal(oldInfo);
-            }
-        }
     }
 
     public vfunc_get_item_type(): GObject.GType {
@@ -354,7 +430,7 @@ export class WorldModel extends GObject.Object {
         return this.allInfos.length;
     }
 
-    public vfunc_get_item(n: number): GWeatherInfoData | undefined {
-        return this.allInfos[n] ?? undefined;
+    public vfunc_get_item(n: number): GWeatherInfoData | null {
+        return this.allInfos[n] ?? null;
     }
 }
