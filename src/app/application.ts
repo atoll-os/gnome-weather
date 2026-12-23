@@ -22,9 +22,6 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import GWeather from 'gi://GWeather';
 
-// ensure the type before we call to GtkBuilder
-import './entry.js';
-
 import * as Window from './window.js';
 import * as World from '../shared/world.js';
 import {storeCache} from '../shared/precipitation.js';
@@ -82,15 +79,15 @@ export class WeatherApplication extends Adw.Application {
     private onShowLocation(location?: GWeather.Location): void {
         const win = this.mainWindow ?? this.createWindow();
 
-        if (location) this.model.addNewLocation(location);
         this.showWindowWhenReady(win);
+        if (location && !this.model.addNewLocation(location)) win.showFull();
     }
 
-    private onShowSearch(): void {
+    private onShowSearch(text: string): void {
         const win = this.mainWindow ?? this.createWindow();
 
         this.showWindowWhenReady(win);
-        win.showPlaces();
+        win.showPlaces(text);
     }
 
     public vfunc_startup(): void {
@@ -127,9 +124,14 @@ export class WeatherApplication extends Adw.Application {
         const showSearchAction = new Gio.SimpleAction({
             enabled: true,
             name: 'show-search',
-            parameter_type: new GLib.VariantType('v'),
+            parameter_type: new GLib.VariantType('s'),
         });
-        showSearchAction.connect('activate', () => this.onShowSearch());
+        showSearchAction.connect('activate', (_, parameter) => {
+            if (!parameter) return;
+
+            const text = parameter.deep_unpack<string>();
+            this.onShowSearch(text);
+        });
         this.add_action(showSearchAction);
 
         const gwSettings = new Gio.Settings({schema_id: 'org.gnome.GWeather4'});

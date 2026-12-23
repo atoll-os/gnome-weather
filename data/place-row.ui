@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0" />
+  <template class="Gjs_PlaceRow" parent="GtkListBoxRow">
+    <style>
+      <class name="place-row" />
+    </style>
+    <property name="child">
+      <object class="GtkBox" id="content">
+        <property name="spacing">6</property>
+        <style>
+          <class name="place" />
+        </style>
+        <child>
+          <object class="GtkImage" id="handle">
+            <property name="icon-name">list-drag-handle-symbolic</property>
+            <property name="accessible-role">presentation</property>
+            <style>
+              <class name="drag-handle" />
+              <class name="dim-label" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkImage" id="weatherIcon">
+            <property name="pixel-size">32</property>
+            <property name="margin-end">6</property>
+            <property name="accessible-role">presentation</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="valign">center</property>
+            <property name="hexpand">True</property>
+            <property name="spacing">2</property>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkLabel" id="nameLabel">
+                    <property name="xalign">0</property>
+                    <property name="ellipsize">end</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkImage" id="locationIcon">
+                    <property name="icon-name">find-location-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Current Location</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkImage" id="selectedIcon">
+                    <property name="icon-name">checkmark-symbolic</property>
+                    <property name="accessible-role">presentation</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="countryLabel">
+                <property name="xalign">0</property>
+                <property name="ellipsize">end</property>
+                <style>
+                  <class name="caption" />
+                  <class name="dim-label" />
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="temperatureLabel">
+            <style>
+              <class name="numeric" />
+              <class name="heading" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkMenuButton" id="menuButton">
+            <property name="valign">center</property>
+            <property name="icon-name">view-more-symbolic</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+      </object>
+    </property>
+  </template>
+</interface>

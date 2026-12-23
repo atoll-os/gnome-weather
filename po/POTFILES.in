@@ -5,7 +5,8 @@ data/day-entry.ui
 data/org.gnome.Weather.desktop.in.in
 data/org.gnome.Weather.gschema.xml
 data/org.gnome.Weather.metainfo.xml.in.in
-data/places-popover.ui
+data/place-row.ui
+data/places-dialog.ui
 data/weather-widget.ui
 data/window.ui
 src/app/application.ts
@@ -13,8 +14,8 @@ src/app/city.ts
 src/app/dailyForecast.ts
 src/app/entry.ts
 src/app/hourlyForecast.ts
+src/app/placesDialog.ts
 src/app/window.ts
-src/app/world.ts
 src/misc/util.ts
 src/service/main.ts
 src/service/searchProvider.ts

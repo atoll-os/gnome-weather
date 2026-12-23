@@ -25,7 +25,7 @@ import Gtk from 'gi://Gtk';
 import * as Util from '../misc/util.js';
 import {WeatherApplication} from './application.js';
 import {PlacesPager} from './pager.js';
-import {WorldContentView} from './world.js';
+import {getFullMessage, PlacesDialog} from './placesDialog.js';
 import {WorldModel} from '../shared/world.js';
 
 // Older weather is loaded again when somebody looks at it
@@ -34,8 +34,6 @@ const OLD = 30 * 60 * 1000; // ms
 export class MainWindow extends Adw.ApplicationWindow {
     declare private _searchView: Adw.ToolbarView;
     declare private _searchViewStatus: Adw.StatusPage;
-    declare private _placeButton: Gtk.MenuButton;
-    declare private _searchButton: Gtk.MenuButton;
     declare private _placeLabel: Gtk.Label;
     declare private _oldBanner: Adw.Banner;
     declare private _dots: Adw.CarouselIndicatorDots;
@@ -49,6 +47,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     private model: WorldModel;
     private pager: PlacesPager;
     private settings: Gio.Settings;
+    private placesDialog?: PlacesDialog;
     private modelHandlerIds: number[];
     private networkHandlerId: number;
 
@@ -57,8 +56,6 @@ export class MainWindow extends Adw.ApplicationWindow {
             {
                 Template: 'resource:///org/gnome/Weather/window.ui',
                 InternalChildren: [
-                    'placeButton',
-                    'searchButton',
                     'placeLabel',
                     'oldBanner',
                     'dots',
@@ -87,7 +84,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             about: () => this.showAbout(),
             refresh: () => this.update(),
             places: () => this.showPlaces(),
-            search: () => this.showPlaces(),
+            search: () => this.showPlaces(''),
             'previous-place': () => this.pager.go(-1),
             'next-place': () => this.pager.go(1),
         };
@@ -100,12 +97,6 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.model = app.model;
 
         this._searchViewStatus.icon_name = pkg.name ?? '';
-        this._placeButton.popover = new WorldContentView(app, {
-            align: Gtk.Align.CENTER,
-        });
-        this._searchButton.popover = new WorldContentView(app, {
-            align: Gtk.Align.CENTER,
-        });
 
         this.pager = new PlacesPager(this.model);
         this._cityBin.child = this.pager;
@@ -213,11 +204,28 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.set_default_size(width, height);
     }
 
-    public showPlaces(): void {
-        const button = this.model.getSelectedLocation()
-            ? this._placeButton
-            : this._searchButton;
-        button.popup();
+    /** Shows the places, or what a search for a text finds. */
+    public showPlaces(search?: string): void {
+        if (this.placesDialog) {
+            if (search === undefined) return;
+            this.placesDialog.force_close();
+        }
+
+        const app = this.application as WeatherApplication;
+        const dialog = new PlacesDialog(
+            this.model,
+            app.currentLocationController,
+            search
+        );
+        dialog.connect('closed', () => {
+            if (this.placesDialog === dialog) this.placesDialog = undefined;
+        });
+        this.placesDialog = dialog;
+        dialog.present(this);
+    }
+
+    public showFull(): void {
+        this._toastOverlay.add_toast(new Adw.Toast({title: getFullMessage()}));
     }
 
     private showAbout(): void {

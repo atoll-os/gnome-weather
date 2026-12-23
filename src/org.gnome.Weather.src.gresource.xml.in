@@ -12,9 +12,9 @@
     <file>app/entry.js</file>
     <file>app/main.js</file>
     <file>app/pager.js</file>
+    <file>app/placesDialog.js</file>
     <file>app/shell.js</file>
     <file>app/window.js</file>
-    <file>app/world.js</file>
     <file>misc/util.js</file>
     <file>shared/precipitation.js</file>
     <file>shared/world.js</file>

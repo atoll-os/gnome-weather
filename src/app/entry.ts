@@ -294,7 +294,7 @@ export class LocationSearchEntry extends Adw.Bin {
         this.entry.connect('stop-search', () => this.emit('stop-search'));
 
         this.factory.connect('setup', (_, item: Gtk.ListItem) => {
-            const row = new LocationRow({name: '', countryName: ''});
+            const row = new LocationRow();
             item.set_child(row);
         });
 
@@ -305,7 +305,7 @@ export class LocationSearchEntry extends Adw.Bin {
             ) {
                 const [name, countryName = ''] = Util.getNameAndCountry(item);
 
-                child.name = name;
+                child.placeName = name;
                 child.countryName = countryName;
             }
         });
@@ -363,6 +363,16 @@ export class LocationSearchEntry extends Adw.Bin {
         this.listView.disconnect(this.listViewHandlerId);
         this.listView.set_model(null);
         this.listView = undefined;
+    }
+
+    /** Typing anywhere in a widget goes to the search. */
+    public captureKeys(widget: Gtk.Widget): void {
+        this.entry.set_key_capture_widget(widget);
+        // So that the next keys, like Backspace and Enter, are for the search
+        this.entry.connect('search-started', () => {
+            const text = this.entry.get_delegate();
+            if (text instanceof Gtk.Text) text.grab_focus_without_selecting();
+        });
     }
 
     public vfunc_grab_focus(): boolean {

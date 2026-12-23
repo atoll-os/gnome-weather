@@ -52,9 +52,23 @@ button.osd.circular > image {
     margin: 6px;
 }
 
+#locationEntry {
+    margin: 6px 12px;
+}
+
 .precipitation:not(.dim-label) {
     color: @weather_precipitation_color;
     font-weight: bold;
+}
+
+#search-list-view {
+    padding: 0 6px 12px;
+}
+
+#search-list-view > row {
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 9px;
 }
 
 .forecast-missing {
@@ -69,9 +83,34 @@ button.osd.circular > image {
     padding: 0;
 }
 
+/* The content reaches the edges, so that it can be swiped as a whole */
+.place-row {
+    padding: 0;
+}
+
+.place {
+    padding: 6px 6px 6px 12px;
+    min-height: 48px;
+}
+
+.place:dir(rtl) {
+    padding: 6px 12px 6px 6px;
+}
+
+.place-row.dragged {
+    opacity: 0.4;
+}
+
+.place-row .drag-handle {
+    min-width: 24px;
+    min-height: 48px;
+}
+
 /* For fingers: nothing to touch is smaller than 48 px */
 .narrow headerbar button,
 .narrow .toolbar button,
+.narrow .place-row button,
+.narrow #locationEntry entry,
 .narrow banner button,
 .narrow button.pill,
 .narrow button.osd.circular {
@@ -84,7 +123,8 @@ button.osd.circular > image {
 
 .narrow headerbar button.image-button,
 .narrow headerbar menubutton > button,
-.narrow .toolbar button.image-button {
+.narrow .toolbar button.image-button,
+.narrow .place-row button {
     min-width: 48px;
     padding: 0;
 }

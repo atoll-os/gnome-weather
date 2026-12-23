@@ -64,9 +64,21 @@
                     <property name="title" translatable="yes">Welcome to Weather!</property>
                     <property name="description" translatable="yes">To get started, select a location.</property>
                     <child>
-                      <object class="GtkMenuButton" id="searchButton">
+                      <object class="GtkButton" id="searchButton">
                         <property name="halign">center</property>
-                        <property name="label" translatable="yes">Search for a city</property>
+                        <property name="action-name">win.search</property>
+                        <property name="child">
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Search for a city</property>
+                            <property name="wrap">True</property>
+                            <property name="natural-wrap-mode">none</property>
+                            <property name="justify">center</property>
+                          </object>
+                        </property>
+                        <style>
+                          <class name="pill" />
+                          <class name="suggested-action" />
+                        </style>
                       </object>
                     </child>
                   </object>
@@ -86,8 +98,9 @@
                       </object>
                     </child>
                     <child type="title">
-                      <object class="GtkMenuButton" id="placeButton">
+                      <object class="GtkButton" id="placeButton">
                         <property name="tooltip-text" translatable="yes">Places</property>
+                        <property name="action-name">win.places</property>
                         <property name="child">
                           <object class="GtkBox">
                             <property name="spacing">6</property>
