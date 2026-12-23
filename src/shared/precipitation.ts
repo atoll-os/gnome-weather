@@ -108,6 +108,11 @@ export class PrecipitationForecast {
     }
 }
 
+/** The service asks for the name and version of the app and a contact. */
+export function getUserAgent(contact: string): string {
+    return `${pkg.name}/${pkg.version}+atoll (${contact})`;
+}
+
 let session: Soup.Session | undefined;
 let cache: Soup.Cache | undefined;
 
@@ -116,8 +121,7 @@ function getSession(contact: string): Soup.Session {
 
     session = new Soup.Session({
         timeout: TIMEOUT,
-        // The service asks for the name of the app and a contact.
-        user_agent: `${pkg.name}/${pkg.version} (${contact})`,
+        user_agent: getUserAgent(contact),
     });
 
     // The service also asks not to load a forecast again before it expires.

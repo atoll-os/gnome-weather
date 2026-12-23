@@ -3,7 +3,8 @@
 `atoll-50` is upstream's [gnome-weather](https://gitlab.gnome.org/GNOME/gnome-weather) tag `50.0`
 (the version in Debian sid) plus the commits below, rebased onto every upstream tag. Atoll builds it
 as the Debian package `gnome-weather` (`atoll/weather` in [atoll-os/atoll](https://github.com/atoll-os/atoll)).
-Every commit is written to go upstream; offering one there is done by hand, not by an agent.
+Every commit but those marked "only for Atoll" is written to go upstream; offering one there is done by hand, not by
+an agent.
 
 | Commit | From | Needs Priel | State |
 | --- | --- | --- | --- |
@@ -22,7 +23,8 @@ Every commit is written to go upstream; offering one there is done by hand, not 
 | placesDialog: Swipe a place away | Atoll | yes | carried |
 | tests: Rain, days, places and widths | Atoll | no | carried |
 | Update German translation | Atoll | no | carried |
-| docs: Describe Atoll's changes | Atoll | no | stays here |
+| docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
+| shared: Name Atoll as the contact | Atoll | no | only for Atoll, not upstream |
 
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md). With `-Dpriel=disabled`
 Weather builds and works without [Priel](https://github.com/atoll-os/priel).

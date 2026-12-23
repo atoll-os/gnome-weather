@@ -7,6 +7,7 @@ import GObject from 'gi://GObject';
 import GWeather from 'gi://GWeather';
 
 import {
+    getUserAgent,
     parsePrecipitation,
     PrecipitationForecast,
 } from 'resource:///org/gnome/Weather/js/shared/precipitation.js';
@@ -123,6 +124,15 @@ export const tests = {
                 ['26', 3],
             ],
             'Auckland'
+        );
+    },
+
+    'the services are told to ask Atoll, not GNOME'() {
+        const contact = model(PLACES.oslo).getAtIndex(0).get_contact_info();
+        equal(contact, 'https://github.com/atoll-os/gnome-weather');
+        equal(
+            getUserAgent(contact),
+            'org.gnome.Weather/test+atoll (https://github.com/atoll-os/gnome-weather)'
         );
     },
 

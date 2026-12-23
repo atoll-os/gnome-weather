@@ -26,6 +26,9 @@ import * as Util from '../misc/util.js';
 /** Every place is asked for its weather at the start, so there is an end. */
 export const MAX_LOCATIONS = 10;
 
+/** Where the services that are asked for the weather reach who runs this app */
+export const CONTACT = 'https://github.com/atoll-os/gnome-weather';
+
 export type GWeatherInfoData = GWeather.Info & {
     /** Names the place in the target of an action, as long as the app runs */
     _id?: string;
@@ -411,8 +414,7 @@ export class WorldModel extends GObject.Object {
     public buildInfo(location: GWeather.Location): GWeatherInfoData {
         const info: GWeatherInfoData = new GWeather.Info({
             application_id: pkg.name,
-            contact_info:
-                'https://gitlab.gnome.org/GNOME/gnome-weather/-/raw/master/gnome-weather.doap',
+            contact_info: CONTACT,
             location,
             enabled_providers: this.providers,
         });

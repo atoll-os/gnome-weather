@@ -43,6 +43,8 @@ with fixed, invented weather. The pictures are on the `media` branch. Not yet te
 - The amount next to a time is for the hour before it, as the icon is in libgweather.
 - The app asks for the spot libgweather asks for, the weather station next to the city.
 - libgweather is the right place for this: with the amount in `GWeatherInfo`, `src/shared/precipitation.ts` can go.
+- The services are given this fork as the contact, not GNOME, because it makes the additional requests. The app's own
+  request also has the version with `+atoll`.
 - Times and days are those of the place. The forecast's last day is left out if it ends before noon.
 
 ## Open
