@@ -10,6 +10,7 @@ data/window.ui
 src/app/application.ts
 src/app/city.ts
 src/app/dailyForecast.ts
+src/app/entry.ts
 src/app/hourlyForecast.ts
 src/app/window.ts
 src/app/world.ts
