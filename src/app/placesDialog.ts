@@ -16,6 +16,7 @@ import {CurrentLocationController} from './currentLocationController.js';
 // The type has to be there before the template asks for it
 import './entry.js';
 import {LocationSearchEntry} from './entry.js';
+import {addSwipeToRemove} from './priel.js';
 
 const SETTINGS_ID = 'org.gnome.Settings';
 
@@ -84,6 +85,13 @@ class PlaceRow extends Gtk.ListBoxRow {
                 _('Menu for %s').format(name);
             this._menuButton.menu_model = this.buildMenu(model);
             this.setUpDrag(model);
+
+            this.child = null as unknown as Gtk.Widget;
+            this.child = addSwipeToRemove(
+                this._content,
+                'places.remove',
+                info._id ?? ''
+            );
         }
 
         this.update(model);

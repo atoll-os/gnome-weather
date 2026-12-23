@@ -15,6 +15,7 @@ src/app/dailyForecast.ts
 src/app/entry.ts
 src/app/hourlyForecast.ts
 src/app/placesDialog.ts
+src/app/priel.ts
 src/app/window.ts
 src/misc/util.ts
 src/service/main.ts

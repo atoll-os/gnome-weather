@@ -96,3 +96,29 @@ export function addPullToRefresh(
         release: cancel,
     };
 }
+
+/**
+ * Lets a row be swiped towards its start to remove what it shows. The id is
+ * the target of the action, so that it is always the row that was touched.
+ */
+export function addSwipeToRemove(
+    child: Gtk.Widget,
+    actionName: string,
+    id: string
+): Gtk.Widget {
+    if (!Priel) return child;
+
+    const action = new Priel.SwipeAction({
+        title: _('Remove'),
+        icon_name: 'user-trash-symbolic',
+        action_name: actionName,
+        role: Priel.SwipeRole.DESTRUCTIVE,
+        dismisses: true,
+    });
+    action.set_action_target_value(new GLib.Variant('s', id));
+
+    const bin = new Priel.SwipeBin();
+    bin.child = child;
+    bin.end_action = action;
+    return bin;
+}
