@@ -22,44 +22,51 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import GWeather from 'gi://GWeather';
 
-import * as WorldView from './world.js';
 import * as Util from '../misc/util.js';
+import {
+    fetchPrecipitation,
+    PrecipitationForecast,
+} from '../shared/precipitation.js';
+import {GWeatherInfoData, WorldModel} from '../shared/world.js';
 
+import './thermometer.js';
 import './hourlyForecast.js';
 import './dailyForecast.js';
-import {WeatherApplication} from './application.js';
-import {MainWindow} from './window.js';
 import {HourlyForecastBox} from './hourlyForecast.js';
 import {DailyForecastBox} from './dailyForecast.js';
 
-const SCROLLING_ANIMATION_TIME = 400000; //us
+const SCROLLING_ANIMATION_TIME = 400; //ms
 
 const UPDATED_TIME_TIMEOUT = 60; //s
 
+const ONE_DAY = 24 * 60 * 60; //s
+
+/** The weather of one place, on one page. */
 export class WeatherWidget extends Adw.Bin {
     declare private _conditionsImage: Gtk.Image;
-    declare private _placesButton: Gtk.MenuButton;
     declare private _temperatureLabel: Gtk.Label;
-    declare private _apparentIcon: Gtk.Image;
+    declare private _conditionsLabel: Gtk.Label;
     declare private _apparentLabel: Gtk.Label;
-    declare private _windLabel: Gtk.Label;
-    declare private _humidityLabel: Gtk.Label;
-    declare private _forecastStack: Adw.ViewStack;
     declare private _startButton: Gtk.Button;
     declare private _endButton: Gtk.Button;
     declare private _forecastHourly: HourlyForecastBox;
+    declare private _forecastHourlyScrollWindow: Gtk.ScrolledWindow;
     declare private _forecastHourlyAdjustment: Gtk.Adjustment;
     declare private _forecastDaily: DailyForecastBox;
-    declare private _forecastDailyAdjustment: Gtk.Adjustment;
+    declare private _columns: Gtk.Box;
+    declare private _windLabel: Gtk.Label;
+    declare private _windDirectionLabel: Gtk.Label;
+    declare private _precipitationLabel: Gtk.Label;
+    declare private _humidityLabel: Gtk.Label;
+    declare private _pressureLabel: Gtk.Label;
+    declare private _sunriseLabel: Gtk.Label;
+    declare private _sunsetLabel: Gtk.Label;
     declare private _updatedTimeLabel: Gtk.Label;
     declare private _attributionLabel: Gtk.Label;
 
-    private worldView: WorldView.WorldContentView;
-
-    private tickId: number;
+    private scrollAnimation?: Adw.TimedAnimation;
     private updatedTime?: number;
     private updatedTimeTimeoutId: number;
-    private info?: GWeather.Info;
 
     static {
         GObject.registerClass(
@@ -67,21 +74,23 @@ export class WeatherWidget extends Adw.Bin {
                 Template: 'resource:///org/gnome/Weather/weather-widget.ui',
                 InternalChildren: [
                     'conditionsImage',
-                    'placesButton',
                     'temperatureLabel',
+                    'conditionsLabel',
                     'apparentLabel',
-                    'apparentIcon',
-                    'windLabel',
-                    'humidityLabel',
-                    'forecastStack',
                     'startButton',
                     'endButton',
                     'forecastHourly',
                     'forecastHourlyScrollWindow',
                     'forecastHourlyAdjustment',
                     'forecastDaily',
-                    'forecastDailyScrollWindow',
-                    'forecastDailyAdjustment',
+                    'columns',
+                    'windLabel',
+                    'windDirectionLabel',
+                    'precipitationLabel',
+                    'humidityLabel',
+                    'pressureLabel',
+                    'sunriseLabel',
+                    'sunsetLabel',
                     'updatedTimeLabel',
                     'attributionLabel',
                 ],
@@ -90,7 +99,7 @@ export class WeatherWidget extends Adw.Bin {
         );
     }
 
-    public constructor(application: WeatherApplication, window: MainWindow) {
+    public constructor() {
         super({
             name: 'weather-page',
         });
@@ -101,62 +110,37 @@ export class WeatherWidget extends Adw.Bin {
             tighteningThreshold: 992,
         });
 
-        this.worldView = new WorldView.WorldContentView(application, window, {
-            align: Gtk.Align.START,
-        });
-        this._placesButton.set_popover(this.worldView);
+        this._forecastHourlyAdjustment.connect('changed', () =>
+            this.syncLeftRightButtons()
+        );
+        this._forecastHourlyAdjustment.connect('value-changed', () =>
+            this.syncLeftRightButtons()
+        );
+        this._startButton.connect('clicked', () => this.scrollHours(-1));
+        this._endButton.connect('clicked', () => this.scrollHours(1));
 
-        for (const adjustment of [
-            this._forecastHourlyAdjustment,
-            this._forecastDailyAdjustment,
-        ]) {
-            adjustment.connect('changed', () => this.syncLeftRightButtons());
-            adjustment.connect('value-changed', () =>
-                this.syncLeftRightButtons()
-            );
-        }
-
-        this._forecastStack.connect('notify::visible-child', () => {
-            const child = this._forecastStack.visible_child;
-            if (child == null) return; // can happen at destruction
-
-            const hadjustment = (child as Gtk.ScrolledWindow).hadjustment;
-            const is_ltr = child.get_direction() != Gtk.TextDirection.RTL;
-            hadjustment.value = is_ltr ? hadjustment.lower : hadjustment.upper;
-            this.syncLeftRightButtons();
-
-            if (this.tickId) {
-                this.remove_tick_callback(this.tickId);
-                this.tickId = 0;
-            }
-        });
-
-        this.tickId = 0;
-
-        this._startButton.connect('clicked', () => {
-            const child = this._forecastStack.visible_child;
-            const hadjustment = (child as Gtk.ScrolledWindow).hadjustment;
-            const is_ltr = child.get_direction() != Gtk.TextDirection.RTL;
-            const value = hadjustment.value;
-            const size = hadjustment.page_size;
-            const target = is_ltr ? value - size : value + size;
-
-            this.beginScrollAnimation(target);
-        });
-
-        this._endButton.connect('clicked', () => {
-            const child = this._forecastStack.visible_child;
-            const hadjustment = (child as Gtk.ScrolledWindow).hadjustment;
-            const is_ltr = child.get_direction() != Gtk.TextDirection.RTL;
-            const value = hadjustment.value;
-            const size = hadjustment.page_size;
-            const target = is_ltr ? value + size : value - size;
-
-            this.beginScrollAnimation(target);
-        });
-
-        this.updatedTime = undefined;
         this.updatedTimeTimeoutId = 0;
+    }
+
+    /** Days and details next to each other instead of below each other. */
+    public set wide(wide: boolean) {
+        this._columns.orientation = wide
+            ? Gtk.Orientation.HORIZONTAL
+            : Gtk.Orientation.VERTICAL;
+    }
+
+    public vfunc_map(): void {
+        super.vfunc_map();
+
+        this.syncUpdatedTime();
+        this.updatedTimeTimeoutId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT,
+            UPDATED_TIME_TIMEOUT,
+            () => {
+                this.syncUpdatedTime();
+                return GLib.SOURCE_CONTINUE;
+            }
+        );
     }
 
     public vfunc_unmap(): void {
@@ -168,128 +152,112 @@ export class WeatherWidget extends Adw.Bin {
         super.vfunc_unmap();
     }
 
+    private get isRtl(): boolean {
+        return this.get_direction() === Gtk.TextDirection.RTL;
+    }
+
     private syncLeftRightButtons(): void {
-        const visible_child = this._forecastStack
-            .visible_child as Gtk.ScrolledWindow;
-        const hadjustment = visible_child.get_hadjustment();
-        const is_ltr = visible_child.get_direction() != Gtk.TextDirection.RTL;
-        const leftmost = hadjustment.value > hadjustment.lower;
-        const rightmost =
-            hadjustment.value < hadjustment.upper - hadjustment.page_size;
+        const {value, lower, upper, page_size} = this._forecastHourlyAdjustment;
+        const left = value > lower;
+        const right = value < upper - page_size;
 
-        this._startButton.visible = is_ltr ? leftmost : rightmost;
-        this._endButton.visible = is_ltr ? rightmost : leftmost;
+        this._startButton.visible = this.isRtl ? right : left;
+        this._endButton.visible = this.isRtl ? left : right;
     }
 
-    private beginScrollAnimation(target: number): void {
-        if (this.get_realized()) {
-            const start = this.get_frame_clock()?.get_frame_time();
-            if (!start) {
-                throw new Error(
-                    'The frame clock should always exist when realized.'
-                );
-            }
+    private scrollHours(pages: -1 | 1): void {
+        const adjustment = this._forecastHourlyAdjustment;
+        const {value, lower, upper, page_size} = adjustment;
+        const target = value + pages * (this.isRtl ? -1 : 1) * page_size;
 
-            const end = start + SCROLLING_ANIMATION_TIME;
-
-            if (this.tickId != 0) this.remove_tick_callback(this.tickId);
-
-            this.tickId = this.add_tick_callback(() =>
-                this.animate(target, start, end)
-            );
-        }
+        this.scrollAnimation?.pause();
+        this.scrollAnimation = new Adw.TimedAnimation({
+            widget: this,
+            value_from: value,
+            value_to: Math.max(lower, Math.min(target, upper - page_size)),
+            duration: SCROLLING_ANIMATION_TIME,
+            easing: Adw.Easing.EASE_OUT_CUBIC,
+            target: Adw.PropertyAnimationTarget.new(adjustment, 'value'),
+        });
+        this.scrollAnimation.play();
     }
 
-    private animate(target: number, start: number, end: number): boolean {
-        const hadjustment = (
-            this._forecastStack.visible_child as Gtk.ScrolledWindow
-        ).get_hadjustment();
-        const value = hadjustment.value;
-        let t = 1.0;
+    public update(info: GWeatherInfoData): void {
+        const tz = Util.getTimeZone(info.get_location());
 
-        if (this.get_realized()) {
-            const now = this.get_frame_clock()?.get_frame_time();
-            if (!now) {
-                throw new Error(
-                    'The frame clock should always exist when realized.'
-                );
-            }
-
-            if (now < end) {
-                t = (now - start) / SCROLLING_ANIMATION_TIME;
-                t = Util.easeOutCubic(t);
-                hadjustment.value = value + t * (target - value);
-                return GLib.SOURCE_CONTINUE;
-            } else {
-                hadjustment.value = value + t * (target - value);
-                this.tickId = 0;
-                return GLib.SOURCE_REMOVE;
-            }
-        }
-
-        return GLib.SOURCE_REMOVE;
-    }
-
-    public clear(): void {
-        this._forecastHourly.clear();
-        this._forecastDaily.clear();
-
-        if (this.tickId) {
-            this.remove_tick_callback(this.tickId);
-            this.tickId = 0;
-        }
-    }
-
-    public getForecastStack(): Adw.ViewStack {
-        return this._forecastStack;
-    }
-
-    public update(info: GWeather.Info): void {
-        this.info = info;
-
-        const label = Util.getNameAndCountry(this.info.location);
-        this._placesButton.set_label(label.join(', '));
-
-        this.worldView.refilter();
-
-        this._conditionsImage.iconName = `${this.info.get_icon_name()}-large`;
+        this._conditionsImage.iconName = `${info.get_icon_name()}-large`;
+        this._temperatureLabel.label = Util.getTempString(info);
+        this._conditionsLabel.label = Util.getWeatherConditions(info);
 
         const [, tempValue] = info.get_value_temp(
             GWeather.TemperatureUnit.DEFAULT
         );
-        this._temperatureLabel.label = '%d°'.format(Math.round(tempValue));
-
-        const [, apparentValue] = info.get_value_apparent(
+        const [hasApparent, apparentValue] = info.get_value_apparent(
             GWeather.TemperatureUnit.DEFAULT
         );
         this._apparentLabel.label = _('Feels like %.0f°').format(apparentValue);
+        this._apparentLabel.visible =
+            hasApparent && Math.round(apparentValue) !== Math.round(tempValue);
 
-        const apparentValueVisible = apparentValue !== tempValue;
-        this._apparentLabel.visible = apparentValueVisible;
-        this._apparentIcon.visible = apparentValueVisible;
+        this._forecastHourly.update(info, tz);
+        this._forecastDaily.update(info, tz);
 
-        this._windLabel.label = Util.getWindString(info);
-        this._humidityLabel.label = info.get_humidity();
+        const wind = Util.getWindString(info);
+        this.setDetail(this._windLabel, wind !== '', wind);
+        const direction = Util.getWindDirection(info);
+        this._windDirectionLabel.label = direction;
+        this._windDirectionLabel.visible = direction !== '';
 
-        this._forecastHourly.update(this.info);
-        this._forecastDaily.update(this.info);
+        // libgweather has only texts for these two. They have a digit if the
+        // value is known.
+        const humidity = info.get_humidity();
+        this.setDetail(this._humidityLabel, /\p{Nd}/u.test(humidity), humidity);
+        const pressure = Util.getPressureString(info);
+        this.setDetail(this._pressureLabel, pressure !== '', pressure);
 
-        if (this.updatedTimeTimeoutId)
-            GLib.Source.remove(this.updatedTimeTimeoutId);
-
-        this.updatedTime = Date.now();
-        this._updatedTimeLabel.label = this.formatUpdatedTime();
-
-        this.updatedTimeTimeoutId = GLib.timeout_add_seconds(
-            GLib.PRIORITY_DEFAULT,
-            UPDATED_TIME_TIMEOUT,
-            () => {
-                this._updatedTimeLabel.label = this.formatUpdatedTime();
-                return GLib.SOURCE_CONTINUE;
-            }
+        // Beyond the polar circles there are days without them
+        const [hasSunrise, sunrise] = info.get_value_sunrise();
+        this.setDetail(
+            this._sunriseLabel,
+            hasSunrise,
+            Util.formatTime(Util.toTimeZone(sunrise, tz))
+        );
+        const [hasSunset, sunset] = info.get_value_sunset();
+        this.setDetail(
+            this._sunsetLabel,
+            hasSunset,
+            Util.formatTime(Util.toTimeZone(sunset, tz))
         );
 
-        this._attributionLabel.label = this.info.get_attribution();
+        this.updatedTime = info._updated;
+        this.syncUpdatedTime();
+
+        this._attributionLabel.label = info.get_attribution() ?? '';
+    }
+
+    public setPrecipitation(forecast?: PrecipitationForecast): void {
+        this._forecastHourly.setPrecipitation(forecast);
+        this._forecastDaily.setPrecipitation(forecast);
+
+        const now = Math.floor(Date.now() / 1000);
+        const amount = forecast?.sum(now, now + ONE_DAY);
+        this.setDetail(
+            this._precipitationLabel,
+            amount !== undefined,
+            Util.formatPrecipitation(amount ?? 0)
+        );
+    }
+
+    // A value that is not known has no tile
+    private setDetail(label: Gtk.Label, known: boolean, text: string): void {
+        label.label = text;
+
+        const child = label.get_ancestor(Gtk.FlowBoxChild.$gtype);
+        if (child) child.visible = known;
+    }
+
+    private syncUpdatedTime(): void {
+        this._updatedTimeLabel.label = this.formatUpdatedTime();
     }
 
     private formatUpdatedTime(): string {
@@ -343,91 +311,110 @@ export class WeatherWidget extends Adw.Bin {
 
 WeatherWidget.set_layout_manager_type(Adw.ClampLayout.$gtype);
 
+/** The page of a place: its weather, or why there is none. */
 export class WeatherView extends Adw.Bin {
     declare private _stack: Gtk.Stack;
+    declare private _infoWindow: Gtk.ScrolledWindow;
 
-    private _info?: GWeather.Info;
+    public readonly info: GWeatherInfoData;
 
-    private updateId?: number;
-    private infoPage: WeatherWidget;
+    private model: WorldModel;
+    private handlerIds: number[];
+    private infoPage?: WeatherWidget;
+    private precipitation?: PrecipitationForecast;
+    private isWide = false;
 
     static {
         GObject.registerClass(
             {
                 Template: 'resource:///org/gnome/Weather/city.ui',
-                InternalChildren: ['stack'],
+                InternalChildren: ['stack', 'infoWindow'],
             },
             this
         );
     }
 
-    public constructor(
-        application: WeatherApplication,
-        window: MainWindow,
-        params?: Partial<Adw.Bin.ConstructorProps>
-    ) {
-        super(params);
+    public constructor(model: WorldModel, info: GWeatherInfoData) {
+        super({hexpand: true, vexpand: true});
 
-        this.infoPage = new WeatherWidget(application, window);
-        this._stack.add_named(this.infoPage, 'info');
+        this.model = model;
+        this.info = info;
+        this.handlerIds = [
+            model.connect('info-loading', (_, changed: GWeather.Info) => {
+                if (changed === info) this.sync();
+            }),
+            model.connect('info-updated', (_, changed: GWeather.Info) => {
+                if (changed === info) this.onUpdated();
+            }),
+        ];
+
+        this.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [Util.getNameAndCountry(info.get_location()).join(', ')]
+        );
+        this.sync();
     }
 
-    public get info(): GWeather.Info | undefined {
-        return this._info;
+    /** Stops to follow the model. A page is not used again after that. */
+    public release(): void {
+        for (const id of this.handlerIds) this.model.disconnect(id);
+        this.handlerIds = [];
     }
 
-    public set info(info) {
-        if (this.updateId) {
-            this._info?.disconnect(this.updateId);
-            this.updateId = 0;
+    /** Makes the page. That takes time, so only the shown one and its
+     * neighbours have it. */
+    public prepare(): void {
+        if (this.infoPage) return;
 
-            this.infoPage.clear();
+        this.infoPage = new WeatherWidget();
+        this.infoPage.wide = this.isWide;
+        this._infoWindow.child = this.infoPage;
+
+        if (this.info.is_valid()) this.onUpdated();
+        else this.sync();
+    }
+
+    public set wide(wide: boolean) {
+        this.isWide = wide;
+        if (this.infoPage) this.infoPage.wide = wide;
+    }
+
+    /** Whether there is something to see, even if it is old. */
+    public get hasWeather(): boolean {
+        return this._stack.visible_child_name === 'info';
+    }
+
+    private onUpdated(): void {
+        // libgweather forgets the old weather when it loads. The page keeps
+        // it until there is a new one.
+        if (this.infoPage && this.info.is_valid()) {
+            this.infoPage.update(this.info);
+            this._stack.visible_child_name = 'info';
+            this.updatePrecipitation(this.infoPage);
         }
 
-        this._info = info;
-
-        if (info) {
-            this._stack.visible_child_name = 'loading';
-            this.updateId = this._info?.connect('updated', info => {
-                this.onUpdate(info);
-            });
-
-            if (info.is_valid()) {
-                this.onUpdate(info);
-            } else {
-                info.update();
-            }
-        }
+        this.sync();
     }
 
-    public vfunc_map(): void {
-        super.vfunc_map();
+    private updatePrecipitation(page: WeatherWidget): void {
+        // Until the new one is there, so that the lines do not come and go
+        page.setPrecipitation(this.precipitation);
+
+        const updated = this.info._updated;
+
+        fetchPrecipitation(this.info, forecast => {
+            // Not the one for a forecast that was replaced in the meantime
+            if (this.handlerIds.length === 0 || this.info._updated !== updated)
+                return;
+
+            this.precipitation = forecast;
+            page.setPrecipitation(forecast);
+        });
     }
 
-    public vfunc_unmap(): void {
-        if (this.updateId) {
-            this._info?.disconnect(this.updateId);
-            this.updateId = 0;
-        }
-
-        super.vfunc_unmap();
-    }
-
-    public update(): void {
-        this._stack.visible_child_name = 'loading';
-        this.infoPage.clear();
-        if (this._info) {
-            getApp()?.model.updateInfo(this._info);
-        }
-    }
-
-    private onUpdate(info: GWeather.Info): void {
-        this.infoPage.clear();
-        this.infoPage.update(info);
-        this._stack.visible_child_name = 'info';
-    }
-
-    public getForecastStack(): Adw.ViewStack {
-        return this.infoPage.getForecastStack();
+    private sync(): void {
+        if (!this.hasWeather)
+            this._stack.visible_child_name =
+                this.info._failed && !this.info._loading ? 'error' : 'loading';
     }
 }

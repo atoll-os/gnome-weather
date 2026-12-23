@@ -1,5 +1,6 @@
 # List of source files containing translatable strings.
 # Please keep this file sorted alphabetically.
+data/city.ui
 data/day-entry.ui
 data/org.gnome.Weather.desktop.in.in
 data/org.gnome.Weather.gschema.xml

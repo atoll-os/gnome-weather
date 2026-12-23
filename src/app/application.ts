@@ -82,19 +82,15 @@ export class WeatherApplication extends Adw.Application {
     private onShowLocation(location?: GWeather.Location): void {
         const win = this.mainWindow ?? this.createWindow();
 
-        const info = location
-            ? this.model?.addNewLocation(location)
-            : undefined;
-
-        win.showInfo(info);
+        if (location) this.model.addNewLocation(location);
         this.showWindowWhenReady(win);
     }
 
-    private onShowSearch(text: string): void {
+    private onShowSearch(): void {
         const win = this.mainWindow ?? this.createWindow();
 
-        win.showSearch(text);
         this.showWindowWhenReady(win);
+        win.showPlaces();
     }
 
     public vfunc_startup(): void {
@@ -133,12 +129,7 @@ export class WeatherApplication extends Adw.Application {
             name: 'show-search',
             parameter_type: new GLib.VariantType('v'),
         });
-        showSearchAction.connect('activate', (_, parameter) => {
-            if (!parameter) return;
-
-            const text = parameter.deep_unpack<string>();
-            this.onShowSearch(text);
-        });
+        showSearchAction.connect('activate', () => this.onShowSearch());
         this.add_action(showSearchAction);
 
         const gwSettings = new Gio.Settings({schema_id: 'org.gnome.GWeather4'});
@@ -191,11 +182,12 @@ export class WeatherApplication extends Adw.Application {
         });
         this.add_action(temperatureAction);
 
-        this.set_accels_for_action('win.selection-mode', ['Escape']);
-        this.set_accels_for_action('win.select-all', ['<Control>a']);
         this.set_accels_for_action('window.close', ['<Control>w']);
         this.set_accels_for_action('app.quit', ['<Control>q']);
         this.set_accels_for_action('win.refresh', ['F5', '<Control>r']);
+        this.set_accels_for_action('win.search', ['<Control>f']);
+        this.set_accels_for_action('win.previous-place', ['<Control>Page_Up']);
+        this.set_accels_for_action('win.next-place', ['<Control>Page_Down']);
     }
 
     public vfunc_dbus_register(
@@ -264,7 +256,6 @@ export class WeatherApplication extends Adw.Application {
         }
 
         const win = this.createWindow();
-        win.showDefault();
         this.showWindowWhenReady(win);
     }
 

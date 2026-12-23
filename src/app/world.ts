@@ -25,7 +25,6 @@ import Gio from 'gi://Gio';
 import * as Util from '../misc/util.js';
 import {LocationRow} from './locationRow.js';
 import {LocationSearchEntry} from './entry.js';
-import {MainWindow} from './window.js';
 import {WeatherApplication} from './application.js';
 import {WorldModel} from '../shared/world.js';
 
@@ -36,7 +35,6 @@ type ListBoxRowWithInfo = Gtk.ListBoxRow & {
 export class WorldContentView extends Gtk.Popover {
     private _searchListView: Gtk.ListView;
     private _searchListScrollWindow: Gtk.ScrolledWindow;
-    private _window?: MainWindow;
     private _listboxScrollWindow: Gtk.ScrolledWindow;
     private _listbox: Gtk.ListBox;
     private _locationEntry: LocationSearchEntry;
@@ -50,7 +48,6 @@ export class WorldContentView extends Gtk.Popover {
 
     public constructor(
         application: WeatherApplication,
-        window?: MainWindow,
         {
             align,
             ...params
@@ -83,7 +80,6 @@ export class WorldContentView extends Gtk.Popover {
         );
 
         this.model = application.model;
-        this._window = window;
 
         this._listboxScrollWindow = builder.get_object(
             'locations-list-scroll-window'
@@ -147,13 +143,6 @@ export class WorldContentView extends Gtk.Popover {
             });
         });
 
-        this.model.connect(
-            'selected-location-changed',
-            (_, info: GWeather.Info) => {
-                this._window?.showInfo(info);
-            }
-        );
-
         this._stackPopover = builder.get_object('popover-stack');
         this._stackPopover.set_visible_child(this._listboxScrollWindow);
     }
@@ -161,8 +150,6 @@ export class WorldContentView extends Gtk.Popover {
     public vfunc_unroot(): void {
         // @ts-expect-error ts-for-gir says undefined when it should be null
         this._listbox.bind_model(null, null);
-
-        this._window = undefined;
 
         super.vfunc_unroot();
     }
@@ -173,8 +160,7 @@ export class WorldContentView extends Gtk.Popover {
 
     private locationChanged(location?: GWeather.Location): void {
         if (location) {
-            const info = this.model.addNewLocation(location);
-            this._window?.showInfo(info);
+            this.model.addNewLocation(location);
         }
     }
 
