@@ -225,6 +225,10 @@ class PlaceRow extends Gtk.ListBoxRow {
 const WIDTH = 400; // px
 const SEARCH_HEIGHT = 540; // px
 
+// The focus goes two frames after a breakpoint, and is back in the next one
+const HELD_FRAMES = 3;
+const MAX_FRAMES = 30;
+
 // A sheet or a popover is as large as its content. While somebody searches the
 // results come and go, and the size must not go with them.
 class PlacesLayout extends Gtk.LayoutManager {
@@ -286,6 +290,7 @@ export class PlacesView extends Adw.Bin {
     private removedToast?: Adw.Toast;
     private layout = new PlacesLayout();
     private scrollId = 0;
+    private focusId = 0;
     private modelHandlerIds: number[];
     private controllerHandlerId: number;
 
@@ -369,6 +374,8 @@ export class PlacesView extends Adw.Bin {
         this.controllerHandlerId = 0;
         if (this.scrollId) GLib.source_remove(this.scrollId);
         this.scrollId = 0;
+        if (this.focusId) this.remove_tick_callback(this.focusId);
+        this.focusId = 0;
         this._entry.releaseListView();
         // @ts-expect-error ts-for-gir says undefined when it should be null
         this._placesList.bind_model(null, null);
@@ -377,18 +384,59 @@ export class PlacesView extends Adw.Bin {
     /**
      * Shows the places, or what a search for a text finds, and says what gets
      * the focus. The search would bring up the keyboard over the list on a
-     * phone, so in a narrow window it is only that if somebody wants to search.
+     * phone, so in a window like that it is only that if somebody wants to
+     * search.
      */
-    public start(isNarrow: boolean, search?: string): Gtk.Widget {
+    public start(isCompact: boolean, search?: string): Gtk.Widget {
         this._entry.text = search ?? '';
         this._placesWindow.vadjustment.value = 0;
-        if (!isNarrow || search !== undefined || this.model.length === 0)
+        if (!isCompact || search !== undefined || this.model.length === 0)
             return this._entry;
 
         return (
             this.rows.find(row => this.model.isSelectedLocation(row.info)) ??
             this._placesList
         );
+    }
+
+    /**
+     * Keeps the focus where it is while the window changes its layout: a
+     * breakpoint hides everything for a frame, and GTK moves the focus then.
+     * A search that gets it back has all its text selected, and the next key
+     * would replace it, so the cursor is kept as well.
+     */
+    public keepFocus(): void {
+        const focus = this.get_root()?.get_focus();
+        if (this.focusId || !focus?.is_ancestor(this)) return;
+
+        const search = focus instanceof Gtk.Text ? focus : undefined;
+        const text = search?.text;
+        const cursor = search?.get_position() ?? 0;
+        const [, start = 0, end = 0] = search?.get_selection_bounds() ?? [];
+        const keepCursor = (): void => {
+            if (!search || search.text !== text) return;
+
+            const [, newStart, newEnd] = search.get_selection_bounds();
+            if (newStart === start && newEnd === end) return;
+            search.select_region(cursor === start ? end : start, cursor);
+        };
+
+        let frames = 0;
+        let held = 0;
+        this.focusId = this.add_tick_callback(() => {
+            if (this.get_root()?.get_focus() === focus) {
+                held++;
+            } else {
+                held = 0;
+                focus.grab_focus();
+            }
+            keepCursor();
+            if (held < HELD_FRAMES && ++frames < MAX_FRAMES)
+                return GLib.SOURCE_CONTINUE;
+
+            this.focusId = 0;
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     private get rows(): PlaceRow[] {

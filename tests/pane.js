@@ -3,12 +3,14 @@
 // The places in a sheet, a popover or a dialog. Needs Priel.
 
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {PlacesDialog} from 'resource:///org/gnome/Weather/js/app/placesDialog.js';
 import {initPriel} from 'resource:///org/gnome/Weather/js/app/priel.js';
+import {MainWindow} from 'resource:///org/gnome/Weather/js/app/window.js';
 import {WorldModel} from 'resource:///org/gnome/Weather/js/shared/world.js';
 import {equal, ok, PLACES} from './fixtures.js';
 
@@ -56,7 +58,7 @@ function withPlaces(places, narrow, callback) {
         default_height: 780,
     });
     const dialog = new PlacesDialog(bin, model, new Controller());
-    dialog.narrow = narrow;
+    dialog.compact = narrow;
     window.present();
     spin();
     try {
@@ -64,6 +66,41 @@ function withPlaces(places, narrow, callback) {
     } finally {
         dialog.release();
         window.destroy();
+        spin(50);
+    }
+}
+
+const application = new Adw.Application({
+    application_id: 'org.gnome.Weather.Test',
+    flags: Gio.ApplicationFlags.NON_UNIQUE,
+});
+application.register(null);
+
+// The window of the app, with its breakpoints
+function withWindow(callback) {
+    const model = new Model(PLACES.berlin.get_parent());
+    for (const info of [...model.getAll()]) model.removeLocation(info);
+    for (const place of Object.values(PLACES)) model.addNewLocation(place);
+
+    application.model = model;
+    application.currentLocationController = new Controller();
+    const window = new MainWindow({application});
+    const resize = (width, height) => {
+        window.set_default_size(width, height);
+        spin();
+        // Without a window manager the frame is a part of the size
+        ok(
+            Math.abs(window.get_width() - width) <= 20 &&
+                Math.abs(window.get_height() - height) <= 20,
+            `${window.get_width()}x${window.get_height()}`
+        );
+    };
+    window.present();
+    try {
+        const {places} = window;
+        callback({places, resize, view: places.view, window});
+    } finally {
+        window.close();
         spin(50);
     }
 }
@@ -76,7 +113,7 @@ export const tests = {
             dialog.open();
             spin();
             ok(isIn(view, Gtk.Popover), 'a popover');
-            dialog.narrow = true;
+            dialog.compact = true;
             spin();
             ok(view.get_mapped() && isIn(view, Adw.Dialog), 'a sheet');
         });
@@ -145,10 +182,57 @@ export const tests = {
             ok(focus instanceof Gtk.Text, 'the search has the focus');
 
             for (const narrow of [false, true]) {
-                dialog.narrow = narrow;
+                dialog.compact = narrow;
                 spin();
                 equal(view._entry.text, 'Ber');
                 ok(focus.has_focus, `the focus stays, narrow: ${narrow}`);
+            }
+        });
+    },
+
+    'a phone has a sheet that begins in the list, also sideways'() {
+        withWindow(({places, resize, view, window}) => {
+            for (const [width, height, type] of [
+                [360, 780, Adw.Dialog],
+                [780, 360, Adw.Dialog],
+                [900, 400, Adw.Dialog],
+                [780, 600, Gtk.Popover],
+                [1050, 650, Gtk.Popover],
+            ]) {
+                const size = `${width}x${height}`;
+                resize(width, height);
+                places.open();
+                spin();
+                ok(isIn(view, type), `${size}: ${type.$gtype.name}`);
+                const start =
+                    type === Gtk.Popover ? view._entry : view._placesList;
+                ok(window.get_focus()?.is_ancestor(start), `${size}: focus`);
+                places.pane.close();
+                spin();
+            }
+        });
+    },
+
+    'turning a phone keeps the sheet, the text and the focus'() {
+        withWindow(({places, resize, view, window}) => {
+            resize(360, 780);
+            places.open('Ber');
+            spin();
+            const focus = window.get_focus();
+            ok(focus?.is_ancestor(view._entry), 'the search has the focus');
+
+            const pane = view.get_ancestor(Adw.Dialog.$gtype);
+            focus.select_region(2, 2);
+            for (const [width, height] of [
+                [780, 360],
+                [360, 780],
+            ]) {
+                resize(width, height);
+                equal(view._entry.text, 'Ber');
+                ok(focus.has_focus, `${width}x${height}: the focus stays`);
+                equal(focus.get_position(), 2);
+                ok(!focus.get_selection_bounds()[0], 'nothing is selected');
+                ok(view.get_ancestor(Adw.Dialog.$gtype) === pane, 'same sheet');
             }
         });
     },

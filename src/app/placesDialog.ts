@@ -11,7 +11,8 @@ import {WorldModel} from '../shared/world.js';
 
 /**
  * Shows the places: in a popover of their button, or in a sheet if the window
- * is narrow. Without Priel it is a dialog, which libadwaita makes a sheet.
+ * is narrow or low. Without Priel it is a dialog, which libadwaita makes a
+ * sheet.
  *
  * The view stays when it is closed, so that its content does not go away
  * before the sheet does.
@@ -20,7 +21,7 @@ export class PlacesDialog {
     private model: WorldModel;
     private view: PlacesView;
     private pane: Pane;
-    private isNarrow = false;
+    private isCompact = false;
     private inDialog = false;
     private handlerId: number;
 
@@ -40,8 +41,12 @@ export class PlacesDialog {
         this.sync();
     }
 
-    public set narrow(narrow: boolean) {
-        this.isNarrow = narrow;
+    /** Whether the window is a phone's, upright or sideways. */
+    public set compact(compact: boolean) {
+        // Priel keeps the focus if it changes what it shows, but a sheet that
+        // stays a sheet loses it to the breakpoint
+        if (compact === this.isCompact) this.view.keepFocus();
+        this.isCompact = compact;
         this.sync();
     }
 
@@ -50,7 +55,7 @@ export class PlacesDialog {
         if (this.pane.isOpen && search === undefined) return;
 
         this.sync();
-        this.pane.open(this.view.start(this.isNarrow, search));
+        this.pane.open(this.view.start(this.isCompact, search));
     }
 
     public release(): void {
@@ -64,9 +69,9 @@ export class PlacesDialog {
     private sync(): void {
         const wasDialog = this.pane.isOpen && this.inDialog;
         this.inDialog =
-            !this.isNarrow && (this.model.length === 0 || wasDialog);
+            !this.isCompact && (this.model.length === 0 || wasDialog);
 
-        if (this.isNarrow) this.pane.present('SHEET');
+        if (this.isCompact) this.pane.present('SHEET');
         else this.pane.present(this.inDialog ? 'DIALOG' : 'POPOVER');
     }
 
