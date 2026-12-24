@@ -36,11 +36,10 @@ with fixed, invented weather. The pictures are on the `media` branch. Not yet te
   the results and the focus stay. The list of places can move by less than a row.
 - Without a place there is no page with the button, and a popover has nothing to point at. The places are a dialog then,
   also when the last one was just removed in the popover: undo has to stay in reach.
-- The list opens with the focus on the place that is shown and not in the search, so the keyboard does not cover it.
-  Only the first start and a search begin in the search.
+- The sheet opens with the focus on the place that is shown and never in the search, so the keyboard does not come up.
+  The popover, the first start and a search begin in the search. `PrielAdaptivePane:initial-focus` is set for that each
+  time before it opens, because the rows of the list are replaced.
 - While somebody searches the height stays the same, or the sheet would jump with every letter.
-- The dialog in `PrielAdaptivePane` keeps the size its content had at first. `src/app/priel.ts` sets
-  `follows-content-size` on it, and the widget that gets the focus.
 - A finger on the handle of a row belongs to the handle. Before, the list or the sheet took it.
 
 ## Results of a search
