@@ -1,13 +1,20 @@
-// SPDX-FileCopyrightText: 2026 Pascal Garber
+// SPDX-FileCopyrightText: 2026 The Atoll authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
+import GWeather from 'gi://GWeather';
 
 import {WeatherWidget} from 'resource:///org/gnome/Weather/js/app/city.js';
-import {PlacesDialog} from 'resource:///org/gnome/Weather/js/app/placesDialog.js';
+import {DailyForecastBox} from 'resource:///org/gnome/Weather/js/app/dailyForecast.js';
+import {
+    describePlace,
+    getPlaces,
+} from 'resource:///org/gnome/Weather/js/app/entry.js';
+import {HourlyForecastBox} from 'resource:///org/gnome/Weather/js/app/hourlyForecast.js';
+import {PlacesView} from 'resource:///org/gnome/Weather/js/app/placesView.js';
 import {addSwipeToRemove} from 'resource:///org/gnome/Weather/js/app/priel.js';
 import {PrecipitationForecast} from 'resource:///org/gnome/Weather/js/shared/precipitation.js';
 import {WorldModel} from 'resource:///org/gnome/Weather/js/shared/world.js';
@@ -92,13 +99,97 @@ export const tests = {
                 state = 'off';
             }
         ))();
-        // The window has the template's child: a dialog has no own size
         withFonts(size => {
-            const dialog = new PlacesDialog(model, controller);
-            translate(dialog.child);
-            const width = minimum(dialog.child);
+            const view = new PlacesView(model, controller);
+            translate(view);
+            const width = minimum(view);
             ok(width <= PHONE, `${width} px with a font of ${size}`);
         });
+    },
+
+    'the hour that is now is not there twice'() {
+        const minutes = 60;
+        const tz = GLib.TimeZone.new_utc();
+        const labels = age => {
+            const now = Math.floor(Date.now() / 1000);
+            const started = now - age * minutes;
+            const box = new HourlyForecastBox();
+            box.update(
+                new FakeInfo(
+                    now - 5,
+                    1,
+                    PLACES.berlin,
+                    [0, 1, 2].map(i => new FakeInfo(started + i * HOUR, i))
+                ),
+                tz
+            );
+            return box.entries.map(entry => entry.temperature);
+        };
+        equal(labels(10), [1, 1, 2], 'now, then the next hour');
+
+        const old = new HourlyForecastBox();
+        const now = Math.floor(Date.now() / 1000);
+        old.update(
+            new FakeInfo(
+                now - 2 * HOUR,
+                9,
+                PLACES.berlin,
+                [-10, 50].map(m => new FakeInfo(now + m * minutes, m))
+            ),
+            tz
+        );
+        equal(
+            old.entries.map(entry => entry.temperature),
+            [-10, 50],
+            'without a current one the hour that began stays'
+        );
+    },
+
+    'the names of the days are below each other'() {
+        const days = Array.from(
+            {length: 100},
+            (_, i) => new FakeInfo(NOW + (i + 1) * HOUR, 5)
+        );
+        const box = new DailyForecastBox();
+        box.update(
+            new FakeInfo(NOW, 5, PLACES.berlin, days),
+            GLib.TimeZone.new_utc()
+        );
+        withFonts(size => {
+            // Rain only on the first day
+            box.entries.forEach((entry, i) => {
+                entry._precipitationLabel.visible = true;
+                entry._precipitationLabel.label = i ? '0 mm' : '100,5 mm';
+            });
+            const widths = box.entries.map(({_sky}) => minimum(_sky));
+            equal(new Set(widths).size, 1, `widths ${widths} at ${size}`);
+        });
+    },
+
+    'nobody has to choose between two equal results'() {
+        const country = place => {
+            while (place.get_level() !== GWeather.LocationLevel.COUNTRY)
+                place = place.get_parent();
+            return place;
+        };
+        const world = GWeather.Location.get_world();
+        const texts = place => getPlaces(country(place)).map(describePlace);
+
+        const bangui = world.find_nearest_city(4.73, 22.82);
+        equal(
+            texts(bangui).filter(([name]) => name === 'Bangassou').length,
+            1,
+            'a city and its station'
+        );
+
+        const portlands = texts(world.find_nearest_city(45.52, -122.68))
+            .filter(([name]) => name === 'Portland')
+            .map(([, where]) => where);
+        ok(portlands.length > 1, 'there is more than one Portland');
+        equal(new Set(portlands).size, portlands.length, `${portlands}`);
+
+        const [, where] = describePlace(PLACES.oslo);
+        ok(!where.includes(','), `${where}: only the country is enough`);
     },
 
     'a value that is not known has no tile'() {

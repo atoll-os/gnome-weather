@@ -2,15 +2,9 @@
 <interface>
   <requires lib="gtk" version="4.0" />
   <requires lib="libadwaita" version="1.5" />
-  <template class="Gjs_PlacesDialog" parent="AdwDialog">
-    <property name="title" translatable="yes">Places</property>
-    <property name="content-width">440</property>
-    <property name="content-height">600</property>
+  <template class="Gjs_PlacesView" parent="AdwBin">
     <property name="child">
       <object class="AdwToolbarView">
-        <child type="top">
-          <object class="AdwHeaderBar" />
-        </child>
         <child type="top">
           <object class="Gjs_LocationSearchEntry" id="entry">
             <property name="name">locationEntry</property>
@@ -27,8 +21,10 @@
                   <object class="GtkStackPage">
                     <property name="name">places</property>
                     <property name="child">
-                      <object class="GtkScrolledWindow">
+                      <object class="GtkScrolledWindow" id="placesWindow">
                         <property name="hscrollbar-policy">never</property>
+                        <property name="propagate-natural-height">True</property>
+                        <property name="max-content-height">540</property>
                         <property name="child">
                           <object class="GtkBox">
                             <property name="orientation">vertical</property>

@@ -129,8 +129,12 @@ export class DailyForecastBox extends Adw.Bin {
         // The scales are below each other, so that they can be compared
         const low = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
         const high = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
-        for (const entry of this.entries)
+        // An amount of rain can be wider than the icon, with large text
+        const sky = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
+        for (const entry of this.entries) {
             entry.thermometer.joinSizeGroups(low, high);
+            sky.add_widget(entry._sky);
+        }
     }
 
     public setPrecipitation(forecast?: PrecipitationForecast): void {
@@ -146,6 +150,7 @@ export class DailyForecastBox extends Adw.Bin {
 }
 
 export class DayEntry extends Adw.ExpanderRow {
+    declare public readonly _sky: Gtk.Box;
     declare private _image: Gtk.Image;
     declare private _precipitationLabel: Gtk.Label;
     declare private _thermometer: Thermometer.Thermometer;
@@ -164,6 +169,7 @@ export class DayEntry extends Adw.ExpanderRow {
             {
                 Template: 'resource:///org/gnome/Weather/day-entry.ui',
                 InternalChildren: [
+                    'sky',
                     'image',
                     'precipitationLabel',
                     'thermometer',

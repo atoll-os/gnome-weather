@@ -1,10 +1,11 @@
-// SPDX-FileCopyrightText: 2026 Pascal Garber
+// SPDX-FileCopyrightText: 2026 The Atoll authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Gestures from Priel (https://github.com/atoll-os/priel). Only this file knows
 // it. Without Priel these functions do nothing, and everything a gesture does
 // has a button or a menu item, too.
 
+import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
@@ -22,6 +23,15 @@ type PrielNamespace = {
         set_action_target_value(target: GLib.Variant): void;
     };
     SwipeRole: {DESTRUCTIVE: number};
+    AdaptivePane: new (params: {
+        child: Gtk.Widget;
+        content: Gtk.Widget;
+        title: string;
+    }) => Gtk.Widget & {
+        open: boolean;
+        presentation: number;
+    };
+    AdaptivePanePresentation: Record<'SHEET' | 'DIALOG' | 'POPOVER', number>;
 };
 
 // A refresh from the cache is done at once. An indicator that only flashes up
@@ -121,4 +131,62 @@ export function addSwipeToRemove(
     bin.child = child;
     bin.end_action = action;
     return bin;
+}
+
+export type Pane = {
+    readonly isOpen: boolean;
+    /** Opens it, with the focus in a widget of the content. */
+    open(focus: Gtk.Widget): void;
+    close(): void;
+    /** May change while it is open: text, focus and scroll position stay. */
+    present(as: 'SHEET' | 'DIALOG' | 'POPOVER'): void;
+};
+
+/**
+ * Gives the button in a bin a pane with content of its own: a sheet, a dialog
+ * or a popover that points at the button.
+ */
+export function addPane(
+    bin: Adw.Bin,
+    title: string,
+    content: Gtk.Widget
+): Pane | undefined {
+    const button = bin.child;
+    if (!Priel || !button) return undefined;
+
+    const {AdaptivePane, AdaptivePanePresentation} = Priel;
+    bin.child = null as unknown as Gtk.Widget;
+    const pane = new AdaptivePane({child: button, content, title});
+    bin.child = pane;
+    button.update_property([Gtk.AccessibleProperty.HAS_POPUP], [1]);
+
+    // The dialog of the pane would keep the size its content had at first
+    const getDialog = (): Adw.Dialog | undefined => {
+        const dialog = content.get_ancestor(Adw.Dialog.$gtype);
+        return dialog instanceof Adw.Dialog ? dialog : undefined;
+    };
+    content.connect('map', () => {
+        const dialog = getDialog();
+        if (dialog) dialog.follows_content_size = true;
+    });
+
+    return {
+        get isOpen(): boolean {
+            return pane.open;
+        },
+        open(focus): void {
+            pane.open = true;
+            // The pane has no way to say it. Its dialog would give the focus
+            // to the first control some frames later.
+            const dialog = getDialog();
+            if (dialog) dialog.focus_widget = focus;
+            focus.grab_focus();
+        },
+        close(): void {
+            pane.open = false;
+        },
+        present(as): void {
+            pane.presentation = AdaptivePanePresentation[as];
+        },
+    };
 }

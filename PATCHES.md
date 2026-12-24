@@ -25,11 +25,24 @@ an agent.
 | Update German translation | Atoll | no | carried |
 | docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
 | shared: Name Atoll as the contact | Atoll | no | only for Atoll, not upstream |
+| Make the places a view of their own | Atoll | no | carried |
+| Places in a popover, or in a sheet if narrow | Atoll | 0.0.6 | carried |
+| placesView: Let the handle keep the finger | Atoll | no | carried |
+| style: Do not add padding to 48 px | Atoll | no | carried |
+| hourlyForecast: Show the hour that is now once | Atoll | no | carried |
+| city: Do not push the first weather down | Atoll | yes | carried |
+| dailyForecast: Align the days with large text | Atoll | no | carried |
+| weather-widget: Do not dim the link | Atoll | no | carried |
+| entry: No two results that look the same | Atoll | no | carried |
+| tests: Places, hours, days and results | Atoll | in part | carried |
+| Update German translation (second time) | Atoll | no | carried |
+| docs: Describe the places in a popover | Atoll | no | only for Atoll, not upstream |
 
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md). With `-Dpriel=disabled`
-Weather builds and works without [Priel](https://github.com/atoll-os/priel).
+Weather builds and works without [Priel](https://github.com/atoll-os/priel). With it, it needs version 0.0.6.
 
 Not taken: upstream !217 (rain in the hourly view). Its amounts are made from the names of the icons, not from data.
 
 `meson test` runs `tests/data.js` (rain, days, order of the places) and, with xvfb-run, `tests/widgets.js` (nothing is
-wider than 360 px in German with a font of 1.5 times the size; unknown values are not shown).
+wider than 360 px in German with a font of 1.5 times the size; unknown values are not shown). With Priel it also runs
+`tests/pane.js` (the places as popover, sheet and dialog, and what stays when that changes).

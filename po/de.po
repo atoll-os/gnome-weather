@@ -352,7 +352,7 @@ msgstr "Sonnenaufgang"
 
 #: data/weather-widget.ui:350
 msgid "Sunset"
-msgstr "Sonnenuntergang"
+msgstr "Sonnen­untergang"
 
 #: data/window.ui:6
 msgid "Temperature Unit"
