@@ -50,7 +50,7 @@ export class PlacesDialog {
         if (this.pane.isOpen && search === undefined) return;
 
         this.sync();
-        this.pane.open(this.view.start(search));
+        this.pane.open(this.view.start(this.isNarrow, search));
     }
 
     public release(): void {

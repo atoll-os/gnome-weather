@@ -377,12 +377,13 @@ export class PlacesView extends Adw.Bin {
     /**
      * Shows the places, or what a search for a text finds, and says what gets
      * the focus. The search would bring up the keyboard over the list on a
-     * phone, so it is only that if somebody wants to search.
+     * phone, so in a narrow window it is only that if somebody wants to search.
      */
-    public start(search?: string): Gtk.Widget {
+    public start(isNarrow: boolean, search?: string): Gtk.Widget {
         this._entry.text = search ?? '';
         this._placesWindow.vadjustment.value = 0;
-        if (search !== undefined || this.model.length === 0) return this._entry;
+        if (!isNarrow || search !== undefined || this.model.length === 0)
+            return this._entry;
 
         return (
             this.rows.find(row => this.model.isSelectedLocation(row.info)) ??

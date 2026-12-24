@@ -82,6 +82,61 @@ export const tests = {
         });
     },
 
+    'a sheet begins in the list, and the search never has the focus'() {
+        withPlaces(Object.values(PLACES), true, ({dialog, view, window}) => {
+            const open = search => {
+                const seen = [];
+                const id = window.connect('notify::focus-widget', () =>
+                    seen.push(window.get_focus())
+                );
+                dialog.open(search);
+                spin();
+                window.disconnect(id);
+                return seen.filter(widget => widget?.is_ancestor(view._entry));
+            };
+            const isInList = () =>
+                window.get_focus()?.is_ancestor(view._placesList);
+
+            equal(open().length, 0);
+            ok(isInList(), 'a place has the focus');
+
+            // Closed with results on the screen, it begins in the list again
+            dialog.pane.close();
+            spin();
+            ok(open('Ber').length > 0, 'a search begins in the search');
+            dialog.pane.close();
+            spin();
+            equal(open().length, 0);
+            ok(isInList(), 'a place has the focus after a search');
+        });
+    },
+
+    'a popover begins in the search'() {
+        withPlaces(Object.values(PLACES), false, ({dialog, view, window}) => {
+            dialog.open();
+            spin();
+            ok(isIn(view, Gtk.Popover), 'a popover');
+            ok(
+                window.get_focus()?.is_ancestor(view._entry),
+                'the search has the focus'
+            );
+        });
+    },
+
+    'a search takes the focus in an open sheet'() {
+        withPlaces(Object.values(PLACES), true, ({dialog, view, window}) => {
+            dialog.open();
+            spin();
+            dialog.open('Ber');
+            spin();
+            equal(view._entry.text, 'Ber');
+            ok(
+                window.get_focus()?.is_ancestor(view._entry),
+                'the search has the focus'
+            );
+        });
+    },
+
     'text and focus survive a rotation'() {
         withPlaces(Object.values(PLACES), true, ({dialog, view, window}) => {
             dialog.open('Ber');
