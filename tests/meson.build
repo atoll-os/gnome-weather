@@ -41,4 +41,18 @@ if xvfb_run.found()
     },
     depends: [application_sources, data_resources, test_schemas],
   )
+
+  if priel.found()
+    test(
+      'pane',
+      xvfb_run,
+      args: ['-a', gjs_console] + test_args + ['pane'],
+      env: test_env + {
+        'GDK_BACKEND': 'x11',
+        'GSK_RENDERER': 'cairo',
+        'GTK_A11Y': 'none',
+      },
+      depends: [application_sources, data_resources, test_schemas],
+    )
+  endif
 endif
