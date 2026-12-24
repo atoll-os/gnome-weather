@@ -21,7 +21,7 @@ with fixed, invented weather. The pictures are on the `media` branch. Not yet te
 | --- | --- | --- |
 | One page that scrolls: now, hours, days, details. A day opens to show its parts | libadwaita | - |
 | Swipe between places | `AdwCarousel` | list of places, Ctrl+Page Up/Down |
-| Places in a sheet (a dialog on a desktop): choose, search, order, remove, undo | libadwaita | - |
+| Places in a sheet, or in a popover of their button from 600sp: choose, search, order, remove, undo | `PrielAdaptivePane`; a dialog of libadwaita without Priel | - |
 | Order the places by dragging | GTK | menu of the row, Alt+Up/Down |
 | Swipe a row to remove the place | `PrielSwipeBin` | menu of the row, Delete |
 | Pull down to refresh | `PrielRefreshView` | button, F5, Ctrl+R |
@@ -29,6 +29,24 @@ with fixed, invented weather. The pictures are on the `media` branch. Not yet te
 | Pages for: no place, no data, older data, location off | libadwaita | - |
 
 `AdwCarousel` and not `PrielViewPager`: places come and go while the app runs, and the pager does not take that well.
+
+## The places: sheet, popover and dialog
+
+- The view is one widget for the life of the window. Priel moves it when the window is turned, so the text of a search,
+  the results and the focus stay. The list of places can move by less than a row.
+- Without a place there is no page with the button, and a popover has nothing to point at. The places are a dialog then,
+  also when the last one was just removed in the popover: undo has to stay in reach.
+- The list opens with the focus on the place that is shown and not in the search, so the keyboard does not cover it.
+  Only the first start and a search begin in the search.
+- While somebody searches the height stays the same, or the sheet would jump with every letter.
+- The dialog in `PrielAdaptivePane` keeps the size its content had at first. `src/app/priel.ts` sets
+  `follows-content-size` on it, and the widget that gets the focus.
+- A finger on the handle of a row belongs to the handle. Before, the list or the sheet took it.
+
+## Results of a search
+
+About 1,000 weather stations have the name of a city in the same region. Only the city is shown. Where a name is there
+more than once in a country, like Portland, the region is in the second line.
 
 ## Where the values come from
 
