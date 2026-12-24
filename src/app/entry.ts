@@ -18,42 +18,78 @@ function* locationChildren(
     }
 }
 
-function getAllCitiesAndWeatherStations(): GWeather.Location[] {
-    const locations = new Set<GWeather.Location>();
-    const world = GWeather.Location.get_world();
+const {CITY, WEATHER_STATION, ADM1} = GWeather.LocationLevel;
 
-    if (world) {
-        for (const region of locationChildren(world)) {
-            for (const country of locationChildren(region)) {
-                for (const location of locationChildren(country)) {
-                    const level = location.get_level();
-                    if (level === GWeather.LocationLevel.ADM1) {
-                        for (const cityOrStation of locationChildren(
-                            location
-                        )) {
-                            const level = cityOrStation.get_level();
-
-                            if (level === GWeather.LocationLevel.CITY) {
-                                locations.add(cityOrStation);
-                            } else if (
-                                level === GWeather.LocationLevel.WEATHER_STATION
-                            ) {
-                                locations.add(cityOrStation);
-                            }
-                        }
-                    } else if (level === GWeather.LocationLevel.CITY) {
-                        locations.add(location);
-                    } else if (
-                        level === GWeather.LocationLevel.WEATHER_STATION
-                    ) {
-                        locations.add(location);
-                    }
-                }
-            }
+/** The places of a country, and the region of each if it has one. */
+function* countryPlaces(
+    country: GWeather.Location
+): Generator<[GWeather.Location, GWeather.Location?]> {
+    for (const location of locationChildren(country)) {
+        if (location.get_level() === ADM1) {
+            for (const place of locationChildren(location))
+                yield [place, location];
+        } else {
+            yield [location];
         }
     }
+}
 
-    return [...locations.values()];
+// The places with a name that another one in the country has, too
+const ambiguousPlaces = new WeakSet<GWeather.Location>();
+
+/**
+ * The cities and weather stations of a country. A station that is called like a
+ * city in the same region is left out: nobody could tell the two apart.
+ */
+export function getPlaces(country: GWeather.Location): GWeather.Location[] {
+    const byName = new Map<string, Map<string, GWeather.Location[]>>();
+
+    for (const [place, region] of countryPlaces(country)) {
+        const level = place.get_level();
+        if (level !== CITY && level !== WEATHER_STATION) continue;
+
+        const name = place.get_name() ?? '';
+        const regionName = region?.get_name() ?? '';
+        const regions =
+            byName.get(name) ?? new Map<string, GWeather.Location[]>();
+        byName.set(name, regions);
+        regions.set(regionName, [...(regions.get(regionName) ?? []), place]);
+    }
+
+    return [...byName.values()].flatMap(regions => {
+        const places = [...regions.values()].flatMap(all => {
+            const cities = all.filter(place => place.get_level() === CITY);
+            return cities.length > 0 ? cities : all.slice(0, 1);
+        });
+        if (places.length > 1)
+            for (const place of places) ambiguousPlaces.add(place);
+        return places;
+    });
+}
+
+/** Where a place is: the country, with the region if that tells it from
+ * another place of the same name. */
+export function describePlace(place: GWeather.Location): [string, string] {
+    const [name, country = ''] = Util.getNameAndCountry(place);
+    const parent = place.get_parent();
+    const region =
+        ambiguousPlaces.has(place) && parent?.get_level() === ADM1
+            ? parent.get_name()
+            : undefined;
+
+    return [name, region ? `${region}, ${country}` : country];
+}
+
+function getAllCitiesAndWeatherStations(): GWeather.Location[] {
+    const world = GWeather.Location.get_world();
+    const places: GWeather.Location[] = [];
+
+    if (world)
+        for (const region of locationChildren(world))
+            for (const country of locationChildren(region))
+                places.push(...getPlaces(country));
+
+    return places;
 }
 
 class LocationListModel extends GObject.Object {
@@ -303,7 +339,7 @@ export class LocationSearchEntry extends Adw.Bin {
                 child instanceof LocationRow &&
                 item instanceof GWeather.Location
             ) {
-                const [name, countryName = ''] = Util.getNameAndCountry(item);
+                const [name, countryName] = describePlace(item);
 
                 child.placeName = name;
                 child.countryName = countryName;
