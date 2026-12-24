@@ -42,6 +42,10 @@ an agent.
 | docs: Describe the focus of the places | Atoll | no | only for Atoll, not upstream |
 | window: Places in a sheet if it is low, too | Atoll | in part | carried |
 | docs: Describe the places in a low window | Atoll | no | only for Atoll, not upstream |
+| placesView: One toast for all removed places | Atoll | no | carried |
+| window: The main menu is a sheet on a phone | Atoll | yes | carried |
+| style: Header buttons as in Atoll's other apps | Atoll | no | until [priel#50](https://github.com/atoll-os/priel/issues/50) |
+| Update German translation (third time) | Atoll | no | carried |
 
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md). With `-Dpriel=disabled`
 Weather builds and works without [Priel](https://github.com/atoll-os/priel). With it, it needs version 0.0.7.
