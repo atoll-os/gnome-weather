@@ -417,7 +417,11 @@ export class WeatherView extends Adw.Bin {
     }
 
     private sync(): void {
-        this.pullToRefresh?.setRefreshing(!!this.info._loading);
+        // Without any weather the page says itself that it is loading. The
+        // indicator would only push the weather down when it comes.
+        this.pullToRefresh?.setRefreshing(
+            !!this.info._loading && this.hasWeather
+        );
 
         if (!this.hasWeather)
             this._stack.visible_child_name =
