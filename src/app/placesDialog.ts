@@ -2,499 +2,56 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import Adw from 'gi://Adw';
-import Gdk from 'gi://Gdk';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
-import Graphene from 'gi://Graphene';
 import Gtk from 'gi://Gtk';
-import GWeather from 'gi://GWeather';
 
-import * as Util from '../misc/util.js';
-import {GWeatherInfoData, MAX_LOCATIONS, WorldModel} from '../shared/world.js';
 import {CurrentLocationController} from './currentLocationController.js';
-// The type has to be there before the template asks for it
-import './entry.js';
-import {LocationSearchEntry} from './entry.js';
-import {addSwipeToRemove} from './priel.js';
+import {PlacesView} from './placesView.js';
+import {WorldModel} from '../shared/world.js';
 
-const SETTINGS_ID = 'org.gnome.Settings';
-
-/** What to say when there is no room for another place. */
-export function getFullMessage(): string {
-    return ngettext(
-        'There is room for %d place',
-        'There is room for %d places',
-        MAX_LOCATIONS
-    ).format(MAX_LOCATIONS);
-}
-
-class PlaceRow extends Gtk.ListBoxRow {
-    declare private _content: Gtk.Box;
-    declare private _handle: Gtk.Image;
-    declare private _weatherIcon: Gtk.Image;
-    declare private _nameLabel: Gtk.Label;
-    declare private _countryLabel: Gtk.Label;
-    declare private _locationIcon: Gtk.Image;
-    declare private _selectedIcon: Gtk.Image;
-    declare private _temperatureLabel: Gtk.Label;
-    declare private _menuButton: Gtk.MenuButton;
-
-    public readonly info: GWeatherInfoData;
-
-    static {
-        GObject.registerClass(
-            {
-                Template: 'resource:///org/gnome/Weather/place-row.ui',
-                InternalChildren: [
-                    'content',
-                    'handle',
-                    'weatherIcon',
-                    'nameLabel',
-                    'countryLabel',
-                    'locationIcon',
-                    'selectedIcon',
-                    'temperatureLabel',
-                    'menuButton',
-                ],
-            },
-            this
-        );
-    }
-
-    public constructor(model: WorldModel, info: GWeatherInfoData) {
-        super();
-
-        this.info = info;
-
-        const [name, country = ''] = Util.getNameAndCountry(
-            info.get_location()
-        );
-        const isCurrent = model.isCurrentLocation(info);
-        const isSaved = model.isSaved(info);
-
-        this._nameLabel.label = name;
-        this._countryLabel.label = country;
-        this._locationIcon.visible = isCurrent;
-        this._handle.visible = isSaved;
-        this._menuButton.visible = isSaved;
-
-        if (isSaved) {
-            this._menuButton.tooltip_text =
-                /* Translators: the menu of a place; %s is its name */
-                _('Menu for %s').format(name);
-            this._menuButton.menu_model = this.buildMenu(model);
-            this.setUpDrag(model);
-
-            this.child = null as unknown as Gtk.Widget;
-            this.child = addSwipeToRemove(
-                this._content,
-                'places.remove',
-                info._id ?? ''
-            );
-        }
-
-        this.update(model);
-    }
-
-    /** What changes while the row is there: the weather and the selection. */
-    public update(model: WorldModel): void {
-        const isSelected = model.isSelectedLocation(this.info);
-        const isValid = this.info.is_valid();
-
-        this._selectedIcon.visible = isSelected;
-        if (isValid) {
-            this._weatherIcon.icon_name = `${this.info.get_icon_name()}-small`;
-            this._temperatureLabel.label = Util.getTempString(this.info);
-        }
-
-        const parts = [this._nameLabel.label, this._countryLabel.label];
-        if (this._locationIcon.visible) parts.push(_('Current Location'));
-        if (isValid)
-            parts.push(
-                Util.getWeatherConditions(this.info),
-                this._temperatureLabel.label
-            );
-        this.update_property(
-            [Gtk.AccessibleProperty.LABEL],
-            [parts.filter(part => part !== '').join(', ')]
-        );
-        this.update_state([Gtk.AccessibleState.SELECTED], [isSelected ? 1 : 0]);
-    }
-
-    private buildMenu(model: WorldModel): Gio.Menu {
-        const menu = new Gio.Menu();
-        const id = this.info._id ?? '';
-        const add = (section: Gio.Menu, label: string, action: string): void =>
-            section.append(label, `places.${action}::${id}`);
-
-        const order = new Gio.Menu();
-        if (model.getNeighbour(this.info, -1)) add(order, _('Move _Up'), 'up');
-        if (model.getNeighbour(this.info, 1))
-            add(order, _('Move _Down'), 'down');
-        menu.append_section(null, order);
-
-        const remove = new Gio.Menu();
-        add(remove, _('_Remove'), 'remove');
-        menu.append_section(null, remove);
-        return menu;
-    }
-
-    // The row itself has no background: the card below it does
-    private buildDragIcon(): Gdk.Paintable | null {
-        const [width, height] = [this.get_width(), this.get_height()];
-        const [, color] =
-            this.get_style_context().lookup_color('dialog_bg_color');
-        const bounds = new Graphene.Rect();
-        bounds.init(0, 0, width, height);
-
-        const snapshot = new Gtk.Snapshot();
-        snapshot.append_color(color, bounds);
-        new Gtk.WidgetPaintable({widget: this}).snapshot(
-            snapshot,
-            width,
-            height
-        );
-        return snapshot.to_paintable(null);
-    }
-
-    private setUpDrag(model: WorldModel): void {
-        const source = new Gtk.DragSource({actions: Gdk.DragAction.MOVE});
-        let hotspot = {x: 0, y: 0};
-        source.connect('prepare', (_, x: number, y: number) => {
-            const [ok, rowX, rowY] = this._handle.translate_coordinates(
-                this,
-                x,
-                y
-            );
-            if (ok) hotspot = {x: rowX, y: rowY};
-
-            const value = new GObject.Value();
-            value.init(PlaceRow.$gtype);
-            value.set_object(this);
-            return Gdk.ContentProvider.new_for_value(value);
-        });
-        source.connect('drag-begin', () => {
-            source.set_icon(this.buildDragIcon(), hotspot.x, hotspot.y);
-            this.add_css_class('dragged');
-        });
-        source.connect('drag-end', () => this.remove_css_class('dragged'));
-        source.connect('drag-cancel', () => {
-            this.remove_css_class('dragged');
-            return false;
-        });
-        this._handle.add_controller(source);
-
-        const target = Gtk.DropTarget.new(PlaceRow.$gtype, Gdk.DragAction.MOVE);
-        target.connect('drop', (_, row: unknown) => {
-            if (!(row instanceof PlaceRow)) return false;
-
-            const moved = row.info;
-            // This row is replaced by the change, so not in its own signal
-            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-                model.moveLocation(moved, this.info);
-                return GLib.SOURCE_REMOVE;
-            });
-            return true;
-        });
-        this.add_controller(target);
-    }
-}
-
-/** The list of places: choose, search, order and remove them. */
-export class PlacesDialog extends Adw.Dialog {
-    declare private _entry: LocationSearchEntry;
-    declare private _toastOverlay: Adw.ToastOverlay;
-    declare private _stack: Gtk.Stack;
-    declare private _locationList: Gtk.ListBox;
-    declare private _locationRow: Adw.ActionRow;
-    declare private _locationActionIcon: Gtk.Image;
-    declare private _placesList: Gtk.ListBox;
-    declare private _fullLabel: Gtk.Label;
-    declare private _resultsView: Gtk.ListView;
-
-    private model: WorldModel;
-    private controller: CurrentLocationController;
-    private removedToast?: Adw.Toast;
-    private scrollId = 0;
-
-    static {
-        GObject.registerClass(
-            {
-                Template: 'resource:///org/gnome/Weather/places-dialog.ui',
-                InternalChildren: [
-                    'entry',
-                    'toastOverlay',
-                    'stack',
-                    'locationList',
-                    'locationRow',
-                    'locationActionIcon',
-                    'placesList',
-                    'fullLabel',
-                    'resultsView',
-                ],
-            },
-            this
-        );
-    }
+/**
+ * Shows the places in a dialog, which is a sheet if the window is narrow.
+ *
+ * The view stays when it is closed, so that its content does not go away
+ * before the sheet does.
+ */
+export class PlacesDialog {
+    private view: PlacesView;
+    private dialog: Adw.Dialog;
+    private parent: Gtk.Widget;
+    private isOpen = false;
 
     public constructor(
+        parent: Gtk.Widget,
         model: WorldModel,
-        controller: CurrentLocationController,
-        /** What to search for; undefined shows the places */
-        search?: string
+        controller: CurrentLocationController
     ) {
-        super();
+        this.parent = parent;
+        this.view = new PlacesView(model, controller);
 
-        this.model = model;
-        this.controller = controller;
-        this.setUpActions();
-
-        this._entry.setListView(this._resultsView);
-        this._entry.captureKeys(this);
-        this._entry.connect('search-updated', () => this.syncStack());
-        this._entry.connect('results-changed', () => {
-            this.syncStack();
-            this.queueScrollToFirst();
+        const toolbarView = new Adw.ToolbarView({content: this.view});
+        toolbarView.add_top_bar(new Adw.HeaderBar());
+        this.dialog = new Adw.Dialog({
+            title: _('Places'),
+            content_width: 440,
+            content_height: 600,
+            child: toolbarView,
         });
-        this._entry.connect('stop-search', () => {
-            if (this._entry.text) this._entry.text = '';
-            else this.close();
+        this.dialog.connect('closed', () => {
+            this.isOpen = false;
         });
-        this._entry.connect('notify::location', () => this.onLocationChosen());
-
-        this._placesList.bind_model(
-            model as unknown as Gio.ListModel<GWeather.Info>,
-            info => new PlaceRow(model, info)
-        );
-        this._fullLabel.label = getFullMessage();
-
-        const updateRows = (): void => {
-            for (const row of this.rows) row.update(model);
-        };
-        const handlerIds = [
-            model.connect('items-changed', () => this.syncPlaces()),
-            model.connect('info-updated', updateRows),
-            model.connect('selected-location-changed', updateRows),
-        ];
-        const controllerId = controller.connect('state-changed', () =>
-            this.syncLocation()
-        );
-        this.connect('closed', () => {
-            for (const id of handlerIds) model.disconnect(id);
-            controller.disconnect(controllerId);
-            if (this.scrollId) GLib.source_remove(this.scrollId);
-            this.scrollId = 0;
-            this._entry.releaseListView();
-            // @ts-expect-error ts-for-gir says undefined when it should be null
-            this._placesList.bind_model(null, null);
-        });
-
-        this.syncPlaces();
-        this.syncLocation();
-
-        // The search would bring up the keyboard over the list on a phone
-        if (search !== undefined || model.length === 0) {
-            this.focus_widget = this._entry;
-            this._entry.text = search ?? '';
-        } else {
-            this.focus_widget =
-                this.rows.find(row => model.isSelectedLocation(row.info)) ??
-                this._placesList;
-        }
+        this.view.connect('done', () => this.dialog.close());
     }
 
-    private get rows(): PlaceRow[] {
-        return Array.from(this._placesList).filter(
-            (row): row is PlaceRow => row instanceof PlaceRow
-        );
+    /** Shows the places, or what a search for a text finds. */
+    public open(search?: string): void {
+        if (this.isOpen && search === undefined) return;
+
+        this.isOpen = true;
+        this.dialog.focus_widget = this.view.start(search);
+        this.dialog.present(this.parent);
     }
 
-    private setUpActions(): void {
-        const group = new Gio.SimpleActionGroup();
-        const add = (
-            name: string,
-            callback: (info: GWeatherInfoData) => void
-        ): void => {
-            const action = new Gio.SimpleAction({
-                name,
-                parameter_type: new GLib.VariantType('s'),
-            });
-            action.connect('activate', (_, id) => {
-                const info = this.model.getById(
-                    id?.deep_unpack<string>() ?? ''
-                );
-                if (info) callback(info);
-            });
-            group.add_action(action);
-        };
-
-        add('up', info => this.move(info, -1));
-        add('down', info => this.move(info, 1));
-        add('remove', info => this.removePlace(info));
-        this.insert_action_group('places', group);
-
-        const keys = new Gtk.ShortcutController({
-            propagation_phase: Gtk.PropagationPhase.CAPTURE,
-        });
-        const addKey = (
-            trigger: string,
-            callback: (info: GWeatherInfoData) => void
-        ): void =>
-            keys.add_shortcut(
-                new Gtk.Shortcut({
-                    trigger: Gtk.ShortcutTrigger.parse_string(trigger),
-                    action: Gtk.CallbackAction.new(() => {
-                        const row = this.rows.find(
-                            row => this._placesList.get_focus_child() === row
-                        );
-                        if (!row || !this.model.isSaved(row.info)) return false;
-
-                        callback(row.info);
-                        return true;
-                    }),
-                })
-            );
-        addKey('<Alt>Up', info => this.move(info, -1));
-        addKey('<Alt>Down', info => this.move(info, 1));
-        addKey('Delete', info => this.removePlace(info));
-        this._placesList.add_controller(keys);
-    }
-
-    private move(info: GWeatherInfoData, offset: -1 | 1): void {
-        this.model.moveLocation(info, this.model.getNeighbour(info, offset));
-        // The rows are new ones
-        this.rows.find(row => row.info === info)?.grab_focus();
-    }
-
-    private removePlace(info: GWeatherInfoData): void {
-        const wasSelected = this.model.isSelectedLocation(info);
-        const index = this.model.removeLocation(info);
-        if (index < 0) return;
-
-        this.rows[Math.min(index, this.rows.length - 1)]?.grab_focus();
-
-        const [name] = Util.getNameAndCountry(info.get_location());
-        const toast = new Adw.Toast({
-            /* Translators: %s is the name of a place */
-            title: _('%s removed').format(GLib.markup_escape_text(name, -1)),
-            button_label: _('_Undo'),
-        });
-        toast.connect('button-clicked', () => {
-            if (!this.model.restoreLocation(info, index)) {
-                this.showToast(getFullMessage());
-                return;
-            }
-            if (wasSelected) this.model.setSelectedLocation(info);
-        });
-        this.removedToast?.dismiss();
-        this.removedToast = toast;
-        this._toastOverlay.add_toast(toast);
-    }
-
-    private showToast(title: string): void {
-        this._toastOverlay.add_toast(new Adw.Toast({title}));
-    }
-
-    private syncPlaces(): void {
-        this._placesList.visible = this.model.length > 0;
-        this._fullLabel.visible = this.model.full;
-    }
-
-    private syncStack(): void {
-        const {text, hasResults} = this._entry;
-
-        if (!text) this._stack.visible_child_name = 'places';
-        else if (hasResults) this._stack.visible_child_name = 'results';
-        else if (hasResults === false)
-            this._stack.visible_child_name = 'nothing';
-    }
-
-    // The list would stay with the first result that was found, while better
-    // ones come in above it. It must not be scrolled in the middle of a change.
-    private queueScrollToFirst(): void {
-        if (this.scrollId) return;
-
-        this.scrollId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this.scrollId = 0;
-            if (this._entry.text && this._entry.hasResults)
-                this._resultsView.scroll_to(0, Gtk.ListScrollFlags.NONE, null);
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    private syncLocation(): void {
-        const {state} = this.controller;
-        this._locationList.visible = state !== 'found';
-
-        let icon = '';
-        switch (state) {
-            case 'searching':
-                this._locationRow.subtitle = _('Searching…');
-                break;
-            case 'off':
-                this._locationRow.subtitle = _('Turned off in the settings');
-                if (GLib.find_program_in_path('gnome-control-center'))
-                    icon = 'go-next-symbolic';
-                break;
-            case 'failed':
-                this._locationRow.subtitle = _('Not found. Try again?');
-                icon = 'view-refresh-symbolic';
-                break;
-        }
-
-        this._locationActionIcon.icon_name = icon;
-        this._locationActionIcon.visible = icon !== '';
-        this._locationRow.activatable = icon !== '';
-    }
-
-    public _onLocationActivated(): void {
-        if (this.controller.state !== 'off') {
-            this.controller.start();
-            return;
-        }
-
-        // The switch belongs to the whole system, so it is not turned here
-        Gio.DBus.session.call(
-            SETTINGS_ID,
-            '/org/gnome/Settings',
-            'org.freedesktop.Application',
-            'ActivateAction',
-            new GLib.Variant('(sava{sv})', [
-                'launch-panel',
-                [new GLib.Variant('(sav)', ['privacy', []])],
-                {},
-            ]),
-            null,
-            Gio.DBusCallFlags.NONE,
-            -1,
-            null,
-            (connection, result) => {
-                try {
-                    connection?.call_finish(result);
-                } catch (error) {
-                    console.warn(`Settings do not open: ${String(error)}`);
-                }
-            }
-        );
-    }
-
-    public _onRowActivated(_list: Gtk.ListBox, row: Gtk.ListBoxRow): void {
-        if (!(row instanceof PlaceRow)) return;
-
-        this.model.setSelectedLocation(row.info);
-        this.close();
-    }
-
-    private onLocationChosen(): void {
-        const {location} = this._entry;
-        if (!location) return;
-
-        if (this.model.addNewLocation(location)) {
-            this.close();
-        } else {
-            this._entry.text = '';
-            this.showToast(getFullMessage());
-        }
+    public release(): void {
+        this.view.release();
     }
 }

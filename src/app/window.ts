@@ -25,7 +25,8 @@ import Gtk from 'gi://Gtk';
 import * as Util from '../misc/util.js';
 import {WeatherApplication} from './application.js';
 import {PlacesPager} from './pager.js';
-import {getFullMessage, PlacesDialog} from './placesDialog.js';
+import {PlacesDialog} from './placesDialog.js';
+import {getFullMessage} from './placesView.js';
 import {WorldModel} from '../shared/world.js';
 
 // Older weather is loaded again when somebody looks at it
@@ -47,7 +48,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     private model: WorldModel;
     private pager: PlacesPager;
     private settings: Gio.Settings;
-    private placesDialog?: PlacesDialog;
+    private places: PlacesDialog;
     private modelHandlerIds: number[];
     private networkHandlerId: number;
 
@@ -102,13 +103,19 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._cityBin.child = this.pager;
         this._dots.carousel = this.pager.carousel;
 
+        this.places = new PlacesDialog(
+            this,
+            this.model,
+            app.currentLocationController
+        );
+
         // A finger needs more room than a pointer
-        this._narrowBreakpoint.connect('apply', () =>
-            this.add_css_class('narrow')
-        );
-        this._narrowBreakpoint.connect('unapply', () =>
-            this.remove_css_class('narrow')
-        );
+        this._narrowBreakpoint.connect('apply', () => {
+            this.add_css_class('narrow');
+        });
+        this._narrowBreakpoint.connect('unapply', () => {
+            this.remove_css_class('narrow');
+        });
         this._wideBreakpoint.connect('apply', () => {
             this.pager.wide = true;
         });
@@ -156,6 +163,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             Gio.NetworkMonitor.get_default().disconnect(this.networkHandlerId);
         this.networkHandlerId = 0;
         this.pager.release();
+        this.places.release();
     }
 
     public update(): void {
@@ -206,22 +214,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     /** Shows the places, or what a search for a text finds. */
     public showPlaces(search?: string): void {
-        if (this.placesDialog) {
-            if (search === undefined) return;
-            this.placesDialog.force_close();
-        }
-
-        const app = this.application as WeatherApplication;
-        const dialog = new PlacesDialog(
-            this.model,
-            app.currentLocationController,
-            search
-        );
-        dialog.connect('closed', () => {
-            if (this.placesDialog === dialog) this.placesDialog = undefined;
-        });
-        this.placesDialog = dialog;
-        dialog.present(this);
+        this.places.open(search);
     }
 
     public showFull(): void {

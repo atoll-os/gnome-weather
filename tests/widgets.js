@@ -7,7 +7,7 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {WeatherWidget} from 'resource:///org/gnome/Weather/js/app/city.js';
-import {PlacesDialog} from 'resource:///org/gnome/Weather/js/app/placesDialog.js';
+import {PlacesView} from 'resource:///org/gnome/Weather/js/app/placesView.js';
 import {addSwipeToRemove} from 'resource:///org/gnome/Weather/js/app/priel.js';
 import {PrecipitationForecast} from 'resource:///org/gnome/Weather/js/shared/precipitation.js';
 import {WorldModel} from 'resource:///org/gnome/Weather/js/shared/world.js';
@@ -92,11 +92,10 @@ export const tests = {
                 state = 'off';
             }
         ))();
-        // The window has the template's child: a dialog has no own size
         withFonts(size => {
-            const dialog = new PlacesDialog(model, controller);
-            translate(dialog.child);
-            const width = minimum(dialog.child);
+            const view = new PlacesView(model, controller);
+            translate(view);
+            const width = minimum(view);
             ok(width <= PHONE, `${width} px with a font of ${size}`);
         });
     },
