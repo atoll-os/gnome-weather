@@ -64,17 +64,21 @@ export class HourlyForecastBox extends Gtk.Box {
         forecastInfo: GWeather.Info,
         infos: GWeather.Info[]
     ): GWeather.Info[] {
-        const ret = [forecastInfo, ...infos].filter(info => {
+        const untilStart = (info: GWeather.Info): number => {
             const [, date] = info.get_value_update();
-            const datetime = Util.toTimeZone(date, now.get_timezone());
+            return Util.toTimeZone(date, now.get_timezone()).difference(now);
+        };
+        const hasCurrent = untilStart(forecastInfo) > -ONE_HOUR / 2;
 
-            // Show the previous hour's forecast until 30 minutes in
-            if (datetime.difference(now) <= -ONE_HOUR / 2) return false;
-
-            return datetime.difference(now) < TWENTY_FOUR_HOURS;
+        // Show the previous hour's forecast until 30 minutes in, but not after
+        // the current weather: that is the same hour
+        const start = hasCurrent ? 0 : -ONE_HOUR / 2;
+        const hours = infos.filter(info => {
+            const difference = untilStart(info);
+            return difference > start && difference < TWENTY_FOUR_HOURS;
         });
 
-        return ret;
+        return hasCurrent ? [forecastInfo, ...hours] : hours;
     }
 
     public update(info: GWeather.Info, tz: GLib.TimeZone): void {
