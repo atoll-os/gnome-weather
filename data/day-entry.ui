@@ -3,7 +3,7 @@
   <requires lib="gtk" version="4.0" />
   <template class="Gjs_DayEntry" parent="AdwExpanderRow">
     <child type="prefix">
-      <object class="GtkBox">
+      <object class="GtkBox" id="sky">
         <property name="orientation">vertical</property>
         <property name="valign">center</property>
         <property name="spacing">2</property>
