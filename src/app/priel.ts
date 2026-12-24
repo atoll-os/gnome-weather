@@ -160,15 +160,10 @@ export function addPane(
     bin.child = pane;
     button.update_property([Gtk.AccessibleProperty.HAS_POPUP], [1]);
 
-    // The dialog of the pane would keep the size its content had at first
     const getDialog = (): Adw.Dialog | undefined => {
         const dialog = content.get_ancestor(Adw.Dialog.$gtype);
         return dialog instanceof Adw.Dialog ? dialog : undefined;
     };
-    content.connect('map', () => {
-        const dialog = getDialog();
-        if (dialog) dialog.follows_content_size = true;
-    });
 
     return {
         get isOpen(): boolean {
