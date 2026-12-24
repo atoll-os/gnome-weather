@@ -181,6 +181,13 @@ msgstr "_Entfernen"
 msgid "%s removed"
 msgstr "%s entfernt"
 
+#: src/app/placesView.ts
+#, javascript-format
+msgid "%d place removed"
+msgid_plural "%d places removed"
+msgstr[0] "%d entfernt"
+msgstr[1] "%d entfernt"
+
 #: src/app/placesDialog.ts:374
 msgid "_Undo"
 msgstr "_Rückgängig"
