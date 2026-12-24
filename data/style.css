@@ -117,6 +117,14 @@ button.osd.circular > image {
     min-height: 48px;
 }
 
+/* The padding would come on top of that */
+.narrow headerbar button,
+.narrow banner button,
+.narrow button.pill {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
 .narrow button.osd.circular {
     min-width: 48px;
 }
