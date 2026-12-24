@@ -176,6 +176,12 @@ class PlaceRow extends Gtk.ListBoxRow {
     private setUpDrag(model: WorldModel): void {
         const source = new Gtk.DragSource({actions: Gdk.DragAction.MOVE});
         let hotspot = {x: 0, y: 0};
+        // A finger that moves at once would scroll the list or pull the sheet
+        source.connect('begin', () => {
+            const device = source.get_current_event_device();
+            if (device?.source === Gdk.InputSource.TOUCHSCREEN)
+                source.set_state(Gtk.EventSequenceState.CLAIMED);
+        });
         source.connect('prepare', (_, x: number, y: number) => {
             const [ok, rowX, rowY] = this._handle.translate_coordinates(
                 this,
