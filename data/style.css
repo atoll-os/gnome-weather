@@ -106,8 +106,34 @@ button.osd.circular > image {
     min-height: 48px;
 }
 
-/* For fingers: nothing to touch is smaller than 48 px */
-.narrow headerbar button,
+/* For fingers: nothing to touch is smaller than 48 px. In the header bar it is
+   44 px, but looks as large as in any other window: the border is part of the
+   button and cannot be seen. The same in all of Atoll's apps, until Priel has
+   it (https://github.com/atoll-os/priel/issues/50). */
+.narrow headerbar button {
+    min-height: 34px;
+    padding-top: 0;
+    padding-bottom: 0;
+    border: 5px solid transparent;
+    border-radius: 14px;
+    background-clip: padding-box;
+    margin: -5px -3px;
+    outline-offset: -7px;
+}
+
+.narrow headerbar button.image-button,
+.narrow headerbar menubutton > button {
+    min-width: 34px;
+    padding: 0;
+}
+
+.narrow headerbar windowcontrols > button.image-button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+}
+
 .narrow .toolbar button,
 .narrow .place-row button,
 .narrow #locationEntry entry,
@@ -118,7 +144,6 @@ button.osd.circular > image {
 }
 
 /* The padding would come on top of that */
-.narrow headerbar button,
 .narrow banner button,
 .narrow button.pill {
     padding-top: 0;
@@ -129,8 +154,6 @@ button.osd.circular > image {
     min-width: 48px;
 }
 
-.narrow headerbar button.image-button,
-.narrow headerbar menubutton > button,
 .narrow .toolbar button.image-button,
 .narrow .place-row button {
     min-width: 48px;
