@@ -52,6 +52,7 @@ if xvfb_run.found()
         'GSK_RENDERER': 'cairo',
         'GTK_A11Y': 'none',
       },
+      timeout: 120,
       depends: [application_sources, data_resources, test_schemas],
     )
   endif

@@ -21,7 +21,7 @@ with fixed, invented weather. The pictures are on the `media` branch. Not yet te
 | --- | --- | --- |
 | One page that scrolls: now, hours, days, details. A day opens to show its parts | libadwaita | - |
 | Swipe between places | `AdwCarousel` | list of places, Ctrl+Page Up/Down |
-| Places in a sheet, or in a popover of their button from 600sp: choose, search, order, remove, undo | `PrielAdaptivePane`; a dialog of libadwaita without Priel | - |
+| Places in a sheet, or in a popover of their button from 600sp of width and 480px of height: choose, search, order, remove, undo | `PrielAdaptivePane`; a dialog of libadwaita without Priel | - |
 | Order the places by dragging | GTK | menu of the row, Alt+Up/Down |
 | Swipe a row to remove the place | `PrielSwipeBin` | menu of the row, Delete |
 | Pull down to refresh | `PrielRefreshView` | button, F5, Ctrl+R |
@@ -34,13 +34,17 @@ with fixed, invented weather. The pictures are on the `media` branch. Not yet te
 
 - The view is one widget for the life of the window. Priel moves it when the window is turned, so the text of a search,
   the results and the focus stay. The list of places can move by less than a row.
+- A phone held sideways is wide but low (780x360), and the keyboard would cover a popover that begins in the search. So
+  a low window has the sheet, too. The height is in px, not sp: it is about the keyboard, which does not grow with the
+  text, and a desktop with large text keeps its popover.
+- A sheet that stays a sheet when the phone is turned loses the focus to the breakpoint of the window. Priel only keeps it
+  when the presentation changes, so `PlacesView.keepFocus()` gives it back, with the cursor, in the frame after.
 - Without a place there is no page with the button, and a popover has nothing to point at. The places are a dialog then,
   also when the last one was just removed in the popover: undo has to stay in reach.
-- The list opens with the focus on the place that is shown and not in the search, so the keyboard does not cover it.
-  Only the first start and a search begin in the search.
+- The sheet opens with the focus on the place that is shown and never in the search, so the keyboard does not come up.
+  The popover, the first start and a search begin in the search. `PrielAdaptivePane:initial-focus` is set for that each
+  time before it opens, because the rows of the list are replaced.
 - While somebody searches the height stays the same, or the sheet would jump with every letter.
-- The dialog in `PrielAdaptivePane` keeps the size its content had at first. `src/app/priel.ts` sets
-  `follows-content-size` on it, and the widget that gets the focus.
 - A finger on the handle of a row belongs to the handle. Before, the list or the sheet took it.
 
 ## Results of a search

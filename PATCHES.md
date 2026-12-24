@@ -37,9 +37,14 @@ an agent.
 | tests: Places, hours, days and results | Atoll | in part | carried |
 | Update German translation (second time) | Atoll | no | carried |
 | docs: Describe the places in a popover | Atoll | no | only for Atoll, not upstream |
+| priel: Leave the height of the sheet to Priel | Atoll | 0.0.7 | carried |
+| placesView: Begin a popover in the search | Atoll | 0.0.7 | carried |
+| docs: Describe the focus of the places | Atoll | no | only for Atoll, not upstream |
+| window: Places in a sheet if it is low, too | Atoll | in part | carried |
+| docs: Describe the places in a low window | Atoll | no | only for Atoll, not upstream |
 
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md). With `-Dpriel=disabled`
-Weather builds and works without [Priel](https://github.com/atoll-os/priel). With it, it needs version 0.0.6.
+Weather builds and works without [Priel](https://github.com/atoll-os/priel). With it, it needs version 0.0.7.
 
 Not taken: upstream !217 (rain in the hourly view). Its amounts are made from the names of the icons, not from data.
 

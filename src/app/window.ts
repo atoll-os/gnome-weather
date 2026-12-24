@@ -45,6 +45,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     declare private _toastOverlay: Adw.ToastOverlay;
     declare private _narrowBreakpoint: Adw.Breakpoint;
     declare private _wideBreakpoint: Adw.Breakpoint;
+    declare private _lowBreakpoint: Adw.Breakpoint;
+    declare private _lowWideBreakpoint: Adw.Breakpoint;
 
     private model: WorldModel;
     private pager: PlacesPager;
@@ -70,6 +72,8 @@ export class MainWindow extends Adw.ApplicationWindow {
                     'toastOverlay',
                     'narrowBreakpoint',
                     'wideBreakpoint',
+                    'lowBreakpoint',
+                    'lowWideBreakpoint',
                 ],
             },
             this
@@ -111,21 +115,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             app.currentLocationController
         );
 
-        // A finger needs more room than a pointer
-        this._narrowBreakpoint.connect('apply', () => {
-            this.add_css_class('narrow');
-            this.places.narrow = true;
-        });
-        this._narrowBreakpoint.connect('unapply', () => {
-            this.remove_css_class('narrow');
-            this.places.narrow = false;
-        });
-        this._wideBreakpoint.connect('apply', () => {
-            this.pager.wide = true;
-        });
-        this._wideBreakpoint.connect('unapply', () => {
-            this.pager.wide = false;
-        });
+        this.connect('notify::current-breakpoint', () => this.syncSize());
 
         this.modelHandlerIds = [
             'items-changed',
@@ -158,6 +148,24 @@ export class MainWindow extends Adw.ApplicationWindow {
         });
 
         this.sync();
+    }
+
+    // Not in the signals of the breakpoints: from one to the next, the places
+    // would become a popover in between.
+    private syncSize(): void {
+        const breakpoint = this.current_breakpoint;
+        const isNarrow = breakpoint === this._narrowBreakpoint;
+        const isLow =
+            breakpoint === this._lowBreakpoint ||
+            breakpoint === this._lowWideBreakpoint;
+
+        // A finger needs more room than a pointer
+        if (isNarrow) this.add_css_class('narrow');
+        else this.remove_css_class('narrow');
+        this.places.compact = isNarrow || isLow;
+        this.pager.wide =
+            breakpoint === this._wideBreakpoint ||
+            breakpoint === this._lowWideBreakpoint;
     }
 
     private release(): void {

@@ -29,6 +29,7 @@ type PrielNamespace = {
         title: string;
     }) => Gtk.Widget & {
         open: boolean;
+        initial_focus: Gtk.Widget;
         presentation: number;
     };
     AdaptivePanePresentation: Record<'SHEET' | 'DIALOG' | 'POPOVER', number>;
@@ -160,27 +161,15 @@ export function addPane(
     bin.child = pane;
     button.update_property([Gtk.AccessibleProperty.HAS_POPUP], [1]);
 
-    // The dialog of the pane would keep the size its content had at first
-    const getDialog = (): Adw.Dialog | undefined => {
-        const dialog = content.get_ancestor(Adw.Dialog.$gtype);
-        return dialog instanceof Adw.Dialog ? dialog : undefined;
-    };
-    content.connect('map', () => {
-        const dialog = getDialog();
-        if (dialog) dialog.follows_content_size = true;
-    });
-
     return {
         get isOpen(): boolean {
             return pane.open;
         },
         open(focus): void {
+            // Priel gives it the focus when it opens, not when it is open
+            if (pane.open) focus.grab_focus();
+            pane.initial_focus = focus;
             pane.open = true;
-            // The pane has no way to say it. Its dialog would give the focus
-            // to the first control some frames later.
-            const dialog = getDialog();
-            if (dialog) dialog.focus_widget = focus;
-            focus.grab_focus();
         },
         close(): void {
             pane.open = false;

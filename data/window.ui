@@ -39,6 +39,18 @@
         <condition>min-width: 860sp</condition>
       </object>
     </child>
+    <!-- Only one breakpoint applies at a time, the last one that fits.
+         In px: the height is about the room for an on-screen keyboard. -->
+    <child>
+      <object class="AdwBreakpoint" id="lowBreakpoint">
+        <condition>min-width: 600sp and max-height: 479px</condition>
+      </object>
+    </child>
+    <child>
+      <object class="AdwBreakpoint" id="lowWideBreakpoint">
+        <condition>min-width: 860sp and max-height: 479px</condition>
+      </object>
+    </child>
     <property name="content">
       <object class="AdwToastOverlay" id="toastOverlay">
         <property name="child">
