@@ -81,9 +81,7 @@
           <object class="GtkMenuButton" id="menuButton">
             <property name="valign">center</property>
             <property name="icon-name">view-more-symbolic</property>
-            <style>
-              <class name="flat" />
-            </style>
+            <property name="has-frame">False</property>
           </object>
         </child>
       </object>

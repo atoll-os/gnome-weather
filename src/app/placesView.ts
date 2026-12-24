@@ -84,6 +84,9 @@ class PlaceRow extends Gtk.ListBoxRow {
                 /* Translators: the menu of a place; %s is its name */
                 _('Menu for %s').format(name);
             this._menuButton.menu_model = this.buildMenu(model);
+            this._menuButton.popover.connect('closed', () =>
+                this.queueReturnFocus()
+            );
             this.setUpDrag(model);
 
             this.child = null as unknown as Gtk.Widget;
@@ -120,6 +123,18 @@ class PlaceRow extends Gtk.ListBoxRow {
             [parts.filter(part => part !== '').join(', ')]
         );
         this.update_state([Gtk.AccessibleState.SELECTED], [isSelected ? 1 : 0]);
+    }
+
+    // The list may be in a popover itself. GTK then gives the focus to what is
+    // behind that when the menu closes.
+    private queueReturnFocus(): void {
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            const list = this.get_parent();
+            const focus = this.get_root()?.get_focus();
+            if (list && this.get_mapped() && !focus?.is_ancestor(list))
+                this._menuButton.grab_focus();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     private buildMenu(model: WorldModel): Gio.Menu {

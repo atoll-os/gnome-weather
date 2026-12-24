@@ -35,6 +35,7 @@ const OLD = 30 * 60 * 1000; // ms
 export class MainWindow extends Adw.ApplicationWindow {
     declare private _searchView: Adw.ToolbarView;
     declare private _searchViewStatus: Adw.StatusPage;
+    declare private _placeBin: Adw.Bin;
     declare private _placeLabel: Gtk.Label;
     declare private _oldBanner: Adw.Banner;
     declare private _dots: Adw.CarouselIndicatorDots;
@@ -57,6 +58,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             {
                 Template: 'resource:///org/gnome/Weather/window.ui',
                 InternalChildren: [
+                    'placeBin',
                     'placeLabel',
                     'oldBanner',
                     'dots',
@@ -104,7 +106,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._dots.carousel = this.pager.carousel;
 
         this.places = new PlacesDialog(
-            this,
+            this._placeBin,
             this.model,
             app.currentLocationController
         );
@@ -112,9 +114,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         // A finger needs more room than a pointer
         this._narrowBreakpoint.connect('apply', () => {
             this.add_css_class('narrow');
+            this.places.narrow = true;
         });
         this._narrowBreakpoint.connect('unapply', () => {
             this.remove_css_class('narrow');
+            this.places.narrow = false;
         });
         this._wideBreakpoint.connect('apply', () => {
             this.pager.wide = true;

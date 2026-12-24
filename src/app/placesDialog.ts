@@ -6,52 +6,97 @@ import Gtk from 'gi://Gtk';
 
 import {CurrentLocationController} from './currentLocationController.js';
 import {PlacesView} from './placesView.js';
+import {addPane, Pane} from './priel.js';
 import {WorldModel} from '../shared/world.js';
 
 /**
- * Shows the places in a dialog, which is a sheet if the window is narrow.
+ * Shows the places: in a popover of their button, or in a sheet if the window
+ * is narrow. Without Priel it is a dialog, which libadwaita makes a sheet.
  *
  * The view stays when it is closed, so that its content does not go away
  * before the sheet does.
  */
 export class PlacesDialog {
+    private model: WorldModel;
     private view: PlacesView;
-    private dialog: Adw.Dialog;
-    private parent: Gtk.Widget;
-    private isOpen = false;
+    private pane: Pane;
+    private isNarrow = false;
+    private inDialog = false;
+    private handlerId: number;
 
     public constructor(
-        parent: Gtk.Widget,
+        /** Has the button of the places as its child */
+        bin: Adw.Bin,
         model: WorldModel,
         controller: CurrentLocationController
     ) {
-        this.parent = parent;
+        this.model = model;
         this.view = new PlacesView(model, controller);
+        this.pane =
+            addPane(bin, _('Places'), this.view) ?? this.createDialog(bin);
 
+        this.view.connect('done', () => this.pane.close());
+        this.handlerId = model.connect('items-changed', () => this.sync());
+        this.sync();
+    }
+
+    public set narrow(narrow: boolean) {
+        this.isNarrow = narrow;
+        this.sync();
+    }
+
+    /** Shows the places, or what a search for a text finds. */
+    public open(search?: string): void {
+        if (this.pane.isOpen && search === undefined) return;
+
+        this.sync();
+        this.pane.open(this.view.start(search));
+    }
+
+    public release(): void {
+        this.model.disconnect(this.handlerId);
+        this.view.release();
+    }
+
+    // Without a place there is no page with the button, so nothing that a
+    // popover could point at. The last place can be removed in the popover,
+    // and taking that back must be possible, so it goes on as a dialog.
+    private sync(): void {
+        const wasDialog = this.pane.isOpen && this.inDialog;
+        this.inDialog =
+            !this.isNarrow && (this.model.length === 0 || wasDialog);
+
+        if (this.isNarrow) this.pane.present('SHEET');
+        else this.pane.present(this.inDialog ? 'DIALOG' : 'POPOVER');
+    }
+
+    private createDialog(parent: Gtk.Widget): Pane {
         const toolbarView = new Adw.ToolbarView({content: this.view});
         toolbarView.add_top_bar(new Adw.HeaderBar());
-        this.dialog = new Adw.Dialog({
+        const dialog = new Adw.Dialog({
             title: _('Places'),
             content_width: 440,
             content_height: 600,
             child: toolbarView,
         });
-        this.dialog.connect('closed', () => {
-            this.isOpen = false;
+
+        let isOpen = false;
+        dialog.connect('closed', () => {
+            isOpen = false;
         });
-        this.view.connect('done', () => this.dialog.close());
-    }
-
-    /** Shows the places, or what a search for a text finds. */
-    public open(search?: string): void {
-        if (this.isOpen && search === undefined) return;
-
-        this.isOpen = true;
-        this.dialog.focus_widget = this.view.start(search);
-        this.dialog.present(this.parent);
-    }
-
-    public release(): void {
-        this.view.release();
+        return {
+            get isOpen(): boolean {
+                return isOpen;
+            },
+            open(focus): void {
+                isOpen = true;
+                dialog.focus_widget = focus;
+                dialog.present(parent);
+            },
+            close: () => dialog.close(),
+            present(): void {
+                /* libadwaita decides */
+            },
+        };
     }
 }

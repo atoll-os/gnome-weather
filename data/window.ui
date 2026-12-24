@@ -29,7 +29,7 @@
     <property name="height-request">294</property>
     <child>
       <object class="AdwBreakpoint" id="narrowBreakpoint">
-        <condition>max-width: 600sp</condition>
+        <condition>max-width: 599sp</condition>
         <setter object="cityBox" property="reveal-bottom-bars">True</setter>
         <setter object="refresh" property="visible">False</setter>
       </object>
@@ -98,28 +98,32 @@
                       </object>
                     </child>
                     <child type="title">
-                      <object class="GtkButton" id="placeButton">
-                        <property name="tooltip-text" translatable="yes">Places</property>
-                        <property name="action-name">win.places</property>
+                      <object class="AdwBin" id="placeBin">
                         <property name="child">
-                          <object class="GtkBox">
-                            <property name="spacing">6</property>
-                            <child>
-                              <object class="GtkLabel" id="placeLabel">
-                                <property name="ellipsize">end</property>
+                          <object class="GtkButton" id="placeButton">
+                            <property name="tooltip-text" translatable="yes">Places</property>
+                            <property name="action-name">win.places</property>
+                            <property name="child">
+                              <object class="GtkBox">
+                                <property name="spacing">6</property>
+                                <child>
+                                  <object class="GtkLabel" id="placeLabel">
+                                    <property name="ellipsize">end</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">pan-down-symbolic</property>
+                                    <property name="accessible-role">presentation</property>
+                                  </object>
+                                </child>
                               </object>
-                            </child>
-                            <child>
-                              <object class="GtkImage">
-                                <property name="icon-name">pan-down-symbolic</property>
-                                <property name="accessible-role">presentation</property>
-                              </object>
-                            </child>
+                            </property>
+                            <style>
+                              <class name="flat" />
+                            </style>
                           </object>
                         </property>
-                        <style>
-                          <class name="flat" />
-                        </style>
                       </object>
                     </child>
                     <child type="end">
