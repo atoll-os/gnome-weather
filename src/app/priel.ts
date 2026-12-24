@@ -6,6 +6,7 @@
 // has a button or a menu item, too.
 
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
@@ -32,6 +33,10 @@ type PrielNamespace = {
         initial_focus: Gtk.Widget;
         presentation: number;
     };
+    MenuSheet: new (params: {
+        menu_model: Gio.MenuModel;
+        title: string;
+    }) => Adw.Dialog;
     AdaptivePanePresentation: Record<'SHEET' | 'DIALOG' | 'POPOVER', number>;
 };
 
@@ -132,6 +137,34 @@ export function addSwipeToRemove(
     bin.child = child;
     bin.end_action = action;
     return bin;
+}
+
+/**
+ * Opens the menu of a button in a sheet at the bottom, with rows for fingers,
+ * while the window is a phone's. Otherwise it stays a popover.
+ */
+export function useMenuSheet(
+    button: Gtk.MenuButton,
+    title: string,
+    isCompact: () => boolean
+): void {
+    const model = button.menu_model;
+    if (!Priel || !model) return;
+
+    const {MenuSheet} = Priel;
+    // GTK calls this before each opening. Without a menu the button leaves it
+    // to us.
+    button.set_create_popup_func(() => {
+        if (!isCompact()) {
+            if (button.menu_model !== model) button.menu_model = model;
+            return;
+        }
+
+        button.menu_model = null as unknown as Gio.MenuModel;
+        const sheet = new MenuSheet({menu_model: model, title});
+        sheet.connect('closed', () => button.popdown());
+        sheet.present(button);
+    });
 }
 
 export type Pane = {
