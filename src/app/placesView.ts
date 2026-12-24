@@ -272,6 +272,12 @@ class PlacesLayout extends Gtk.LayoutManager {
     }
 }
 
+type RemovedPlace = {
+    info: GWeatherInfoData;
+    index: number;
+    wasSelected: boolean;
+};
+
 /** The list of places: choose, search, order and remove them. */
 export class PlacesView extends Adw.Bin {
     declare private _entry: LocationSearchEntry;
@@ -287,6 +293,8 @@ export class PlacesView extends Adw.Bin {
 
     private model: WorldModel;
     private controller: CurrentLocationController;
+    // Removed while the toast shows, so that it can bring all of them back
+    private removed: RemovedPlace[] = [];
     private removedToast?: Adw.Toast;
     private layout = new PlacesLayout();
     private scrollId = 0;
@@ -509,22 +517,49 @@ export class PlacesView extends Adw.Bin {
 
         this.rows[Math.min(index, this.rows.length - 1)]?.grab_focus();
 
+        this.removed.push({info, index, wasSelected});
+        this.removedToast ??= this.createRemovedToast();
+
+        const count = this.removed.length;
         const [name] = Util.getNameAndCountry(info.get_location());
+        this.removedToast.title =
+            count === 1
+                ? /* Translators: %s is the name of a place */
+                  _('%s removed').format(GLib.markup_escape_text(name, -1))
+                : ngettext(
+                      '%d place removed',
+                      '%d places removed',
+                      count
+                  ).format(count);
+        // Showing it again starts its time again
+        this._toastOverlay.add_toast(this.removedToast);
+    }
+
+    private createRemovedToast(): Adw.Toast {
         const toast = new Adw.Toast({
-            /* Translators: %s is the name of a place */
-            title: _('%s removed').format(GLib.markup_escape_text(name, -1)),
             button_label: _('_Undo'),
+            priority: Adw.ToastPriority.HIGH,
         });
-        toast.connect('button-clicked', () => {
+        toast.connect('button-clicked', () => this.restorePlaces());
+        toast.connect('dismissed', () => {
+            this.removed = [];
+            this.removedToast = undefined;
+        });
+        return toast;
+    }
+
+    private restorePlaces(): void {
+        const removed = this.removed;
+        this.removed = [];
+
+        // The last one first: each index is from before it was removed
+        for (const {info, index, wasSelected} of removed.reverse()) {
             if (!this.model.restoreLocation(info, index)) {
                 this.showToast(getFullMessage());
                 return;
             }
             if (wasSelected) this.model.setSelectedLocation(info);
-        });
-        this.removedToast?.dismiss();
-        this.removedToast = toast;
-        this._toastOverlay.add_toast(toast);
+        }
     }
 
     private showToast(title: string): void {
