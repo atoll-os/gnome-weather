@@ -62,7 +62,7 @@
                   <object class="AdwHeaderBar">
                     <property name="show-title">False</property>
                     <child type="end">
-                      <object class="GtkMenuButton">
+                      <object class="GtkMenuButton" id="searchMenuButton">
                         <property name="tooltip-text" translatable="yes">Main Menu</property>
                         <property name="valign">center</property>
                         <property name="menu_model">primary-menu</property>
@@ -139,7 +139,7 @@
                       </object>
                     </child>
                     <child type="end">
-                      <object class="GtkMenuButton">
+                      <object class="GtkMenuButton" id="menuButton">
                         <property name="tooltip-text" translatable="yes">Main Menu</property>
                         <property name="valign">center</property>
                         <property name="menu_model">primary-menu</property>

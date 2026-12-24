@@ -3,6 +3,7 @@
 // The places in a sheet, a popover or a dialog. Needs Priel.
 
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -18,6 +19,15 @@ globalThis.HAVE_PRIEL = true;
 initPriel();
 Adw.init();
 Gtk.Settings.get_default().gtk_enable_animations = false;
+
+// The app loads it by its ID, which is another one here
+const css = new Gtk.CssProvider();
+css.load_from_resource('/org/gnome/Weather/style.css');
+Gtk.StyleContext.add_provider_for_display(
+    Gdk.Display.get_default(),
+    css,
+    Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+);
 
 class Model extends WorldModel {
     static {
@@ -103,6 +113,16 @@ function withWindow(callback) {
         window.close();
         spin(50);
     }
+}
+
+function find(widget, type, matches) {
+    if (widget instanceof type && matches(widget)) return widget;
+    for (let child = widget.get_first_child(); child; ) {
+        const found = find(child, type, matches);
+        if (found) return found;
+        child = child.get_next_sibling();
+    }
+    return null;
 }
 
 const isIn = (widget, type) => widget.get_ancestor(type.$gtype) !== null;
@@ -261,6 +281,107 @@ export const tests = {
             spin();
             equal(model.length, 1);
             ok(view.get_mapped(), 'open after that');
+        });
+    },
+
+    'one toast brings back all places, in their order'() {
+        withPlaces(Object.values(PLACES), true, ({dialog, model, view}) => {
+            const before = [...model.getAll()];
+            const undo = () => {
+                const button = find(view._toastOverlay, Gtk.Button, widget =>
+                    widget.label?.includes('Undo')
+                );
+                ok(button?.get_mapped(), 'there is an undo button');
+                button.emit('clicked');
+                spin();
+            };
+            model.setSelectedLocation(before[1]);
+            dialog.open();
+            spin();
+            // Two neighbours: the place of the second depends on the first
+            view.removePlace(before[1]);
+            spin();
+            view.removePlace(before[2]);
+            spin();
+            equal(model.length, before.length - 2);
+            equal(view.removedToast.title, '2 places removed');
+            undo();
+            ok(
+                model.getAll().every((info, i) => info === before[i]) &&
+                    model.length === before.length,
+                'the places are back in their order'
+            );
+            ok(
+                model.isSelectedLocation(before[1]),
+                'and the one that was shown'
+            );
+
+            // What was removed after that has a toast of its own
+            view.removePlace(before[0]);
+            spin();
+            ok(!view.removedToast.title.includes('2'), view.removedToast.title);
+            undo();
+            equal(model.length, before.length);
+        });
+    },
+
+    'the buttons of the header bar are large enough for a finger'() {
+        withWindow(({resize, window}) => {
+            resize(360, 780);
+            const header = window._menuButton.get_ancestor(
+                Adw.HeaderBar.$gtype
+            );
+            const buttons = [];
+            find(header, Gtk.Button, widget => {
+                if (widget.get_mapped()) buttons.push(widget);
+                return false;
+            });
+            find(header, Gtk.ToggleButton, widget => {
+                if (widget.get_mapped()) buttons.push(widget);
+                return false;
+            });
+            ok(buttons.length >= 2, `${buttons.length} buttons`);
+            for (const button of buttons) {
+                const [, {size}] = button.compute_bounds(header);
+                ok(
+                    size.width >= 44 && size.height >= 44,
+                    `${button.css_classes}: ${size.width}x${size.height}`
+                );
+            }
+            // As in the other apps
+            ok(header.get_height() <= 47, `${header.get_height()} px high`);
+        });
+    },
+
+    'the main menu is a sheet on a phone'() {
+        withWindow(({resize, window}) => {
+            const button = window._menuButton;
+            const dialog = () => window.visible_dialog;
+            for (const [width, height] of [
+                [360, 780],
+                [780, 360],
+            ]) {
+                resize(width, height);
+                button.popup();
+                spin();
+                equal(dialog()?.title, 'Main Menu', `${width}x${height}`);
+                // An entry that is off would be one that does not find its action
+                ok(
+                    find(dialog(), Gtk.Widget, widget =>
+                        widget.label?.includes('About Weather')
+                    )?.is_sensitive(),
+                    'About Weather works'
+                );
+                dialog().close();
+                spin();
+                ok(!button.active, 'the button is up again');
+            }
+
+            resize(1050, 650);
+            button.popup();
+            spin();
+            ok(!dialog() && button.popover?.get_mapped(), 'a popover');
+            button.popdown();
         });
     },
 };

@@ -27,6 +27,7 @@ import {WeatherApplication} from './application.js';
 import {PlacesPager} from './pager.js';
 import {PlacesDialog} from './placesDialog.js';
 import {getFullMessage} from './placesView.js';
+import {useMenuSheet} from './priel.js';
 import {WorldModel} from '../shared/world.js';
 
 // Older weather is loaded again when somebody looks at it
@@ -38,6 +39,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     declare private _placeBin: Adw.Bin;
     declare private _placeLabel: Gtk.Label;
     declare private _oldBanner: Adw.Banner;
+    declare private _searchMenuButton: Gtk.MenuButton;
+    declare private _menuButton: Gtk.MenuButton;
     declare private _dots: Adw.CarouselIndicatorDots;
     declare private _cityBin: Adw.Bin;
     declare private _cityBox: Adw.ToolbarView;
@@ -50,6 +53,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     private model: WorldModel;
     private pager: PlacesPager;
+    private isCompact = false;
     private settings: Gio.Settings;
     private places: PlacesDialog;
     private modelHandlerIds: number[];
@@ -63,6 +67,8 @@ export class MainWindow extends Adw.ApplicationWindow {
                     'placeBin',
                     'placeLabel',
                     'oldBanner',
+                    'searchMenuButton',
+                    'menuButton',
                     'dots',
                     'stack',
                     'searchView',
@@ -115,6 +121,9 @@ export class MainWindow extends Adw.ApplicationWindow {
             app.currentLocationController
         );
 
+        for (const button of [this._searchMenuButton, this._menuButton])
+            useMenuSheet(button, _('Main Menu'), () => this.isCompact);
+
         this.connect('notify::current-breakpoint', () => this.syncSize());
 
         this.modelHandlerIds = [
@@ -162,7 +171,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         // A finger needs more room than a pointer
         if (isNarrow) this.add_css_class('narrow');
         else this.remove_css_class('narrow');
-        this.places.compact = isNarrow || isLow;
+        this.isCompact = isNarrow || isLow;
+        this.places.compact = this.isCompact;
         this.pager.wide =
             breakpoint === this._wideBreakpoint ||
             breakpoint === this._lowWideBreakpoint;
