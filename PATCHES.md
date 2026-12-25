@@ -43,6 +43,7 @@ an agent.
 | window: Places in a sheet if it is low, too | Atoll | in part | carried |
 | docs: Describe the places in a low window | Atoll | no | only for Atoll, not upstream |
 | placesView: One toast for all removed places | Atoll | no | carried |
+| placesView: One word in the toast at large text | Atoll | no | carried |
 | window: The main menu is a sheet on a phone | Atoll | yes | carried |
 | style: Header buttons as in Atoll's other apps | Atoll | no | until [priel#50](https://github.com/atoll-os/priel/issues/50) |
 | Update German translation (third time) | Atoll | no | carried |

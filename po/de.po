@@ -181,6 +181,11 @@ msgstr "_Entfernen"
 msgid "%s removed"
 msgstr "%s entfernt"
 
+#. Translators: Places were removed. One short word
+#: src/app/placesView.ts
+msgid "Removed"
+msgstr "Entfernt"
+
 #: src/app/placesView.ts
 #, javascript-format
 msgid "%d place removed"
