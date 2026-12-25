@@ -325,6 +325,34 @@ export const tests = {
         });
     },
 
+    'with large text the toast has one word next to Undo'() {
+        const settings = Gtk.Settings.get_default();
+        const dpi = settings.gtk_xft_dpi;
+        try {
+            settings.gtk_xft_dpi = 96 * 1024 * 1.5;
+            withPlaces(Object.values(PLACES), true, objects => {
+                const {dialog, model, view, window} = objects;
+                window.set_default_size(360, 780);
+                spin();
+                dialog.open();
+                spin();
+                view.removePlace(model.getAll()[0]);
+                spin();
+                equal(view.removedToast.title, 'Removed');
+                view.removePlace(model.getAll()[0]);
+                spin();
+                equal(view.removedToast.title, 'Removed');
+                find(view._toastOverlay, Gtk.Label, widget => {
+                    if (widget.get_mapped() && widget.get_ancestor(Gtk.Button))
+                        ok(!widget.get_layout().is_ellipsized(), widget.label);
+                    return false;
+                });
+            });
+        } finally {
+            settings.gtk_xft_dpi = dpi;
+        }
+    },
+
     'the buttons of the header bar are large enough for a finger'() {
         withWindow(({resize, window}) => {
             resize(360, 780);
@@ -372,6 +400,14 @@ export const tests = {
                     )?.is_sensitive(),
                     'About Weather works'
                 );
+                // 44 px to touch, but the circle in it stays small
+                const close = find(dialog(), Gtk.Button, widget =>
+                    widget.has_css_class('close')
+                );
+                ok(close.get_width() <= 44, `close: ${close.get_width()} px`);
+                // An icon, without the 4 px around it
+                const circle = close.get_first_child().get_width();
+                ok(circle > 0 && circle <= 16, `its circle: ${circle} px`);
                 dialog().close();
                 spin();
                 ok(!button.active, 'the button is up again');

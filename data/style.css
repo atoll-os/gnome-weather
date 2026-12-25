@@ -134,6 +134,14 @@ button.osd.circular > image {
     border: none;
 }
 
+/* A least width would make the circle there as large as the button. Not for the
+   window's own button: it has its size already when the window gets narrow. */
+.narrow dialog headerbar windowcontrols > button.image-button {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 10px;
+}
+
 .narrow .toolbar button,
 .narrow .place-row button,
 .narrow #locationEntry entry,

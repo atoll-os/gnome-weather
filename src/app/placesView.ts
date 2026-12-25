@@ -522,15 +522,25 @@ export class PlacesView extends Adw.Bin {
 
         const count = this.removed.length;
         const [name] = Util.getNameAndCountry(info.get_location());
-        this.removedToast.title =
-            count === 1
-                ? /* Translators: %s is the name of a place */
-                  _('%s removed').format(GLib.markup_escape_text(name, -1))
-                : ngettext(
-                      '%d place removed',
-                      '%d places removed',
-                      count
-                  ).format(count);
+        // With large text a phone has room for one word next to "Undo"
+        const isTight = this.get_width() < Adw.length_unit_to_px(
+            Adw.LengthUnit.SP, 300, this.get_settings()
+        );
+        if (isTight) {
+            /* Translators: Places were removed. One short word */
+            this.removedToast.title = _('Removed');
+        } else if (count === 1) {
+            /* Translators: %s is the name of a place */
+            this.removedToast.title = _('%s removed').format(
+                GLib.markup_escape_text(name, -1)
+            );
+        } else {
+            this.removedToast.title = ngettext(
+                '%d place removed',
+                '%d places removed',
+                count
+            ).format(count);
+        }
         // Showing it again starts its time again
         this._toastOverlay.add_toast(this.removedToast);
     }
