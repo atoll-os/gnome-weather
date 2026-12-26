@@ -34,6 +34,12 @@
         <setter object="refresh" property="visible">False</setter>
       </object>
     </child>
+    <!-- Without a breakpoint for these sizes the window would not hear of them -->
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>min-width: 600sp</condition>
+      </object>
+    </child>
     <child>
       <object class="AdwBreakpoint" id="wideBreakpoint">
         <condition>min-width: 860sp</condition>
@@ -56,6 +62,11 @@
         <property name="child">
           <object class="GtkStack" id="stack">
             <property name="transition_type">crossfade</property>
+            <!-- For a finger. It is there from the start, or GTK warns about
+                 the size of the buttons when the window starts narrow -->
+            <style>
+              <class name="priel-touch" />
+            </style>
             <child>
               <object class="AdwToolbarView" id="searchView">
                 <child type="top">
@@ -113,6 +124,7 @@
                       <object class="AdwBin" id="placeBin">
                         <property name="child">
                           <object class="GtkButton" id="placeButton">
+                            <property name="name">place-button</property>
                             <property name="tooltip-text" translatable="yes">Places</property>
                             <property name="action-name">win.places</property>
                             <property name="child">
