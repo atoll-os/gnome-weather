@@ -31,6 +31,25 @@ test(
 xvfb_run = find_program('xvfb-run', required: false)
 if xvfb_run.found()
   test(
+    'words',
+    xvfb_run,
+    args: [
+      '-a',
+      executable(
+        'words',
+        'words.c',
+        c_args: '-DGETTEXT_PACKAGE="@0@"'.format(weather_id),
+        dependencies: dependency('libadwaita-1'),
+      ),
+    ],
+    env: {
+      'GDK_BACKEND': 'x11',
+      'GSK_RENDERER': 'cairo',
+      'LOCALEDIR': meson.project_build_root() / 'po',
+    },
+  )
+
+  test(
     'widgets',
     xvfb_run,
     args: ['-a', gjs_console] + test_args + ['widgets'],

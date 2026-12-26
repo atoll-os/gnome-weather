@@ -33,6 +33,11 @@ import {WorldModel} from '../shared/world.js';
 // Older weather is loaded again when somebody looks at it
 const OLD = 30 * 60 * 1000; // ms
 
+// Libadwaita 1.10 looks for the name and the description of the close button of
+// a dialog in the translations of the app. This is only to have them there.
+const N_ = (text: string): string => text;
+export const CLOSE_BUTTON = [N_('Close'), N_('Close the window')];
+
 export class MainWindow extends Adw.ApplicationWindow {
     declare private _searchView: Adw.ToolbarView;
     declare private _searchViewStatus: Adw.StatusPage;

@@ -213,6 +213,16 @@ msgstr "Nicht gefunden. Erneut versuchen?"
 msgid "Remove"
 msgstr "Entfernen"
 
+#. Libadwaita 1.10 looks for the name and the description of the close button of
+#. a dialog in the translations of the app. This is only to have them there.
+#: src/app/window.ts:36
+msgid "Close"
+msgstr "Schließen"
+
+#: src/app/window.ts:36
+msgid "Close the window"
+msgstr "Fenster schließen"
+
 #. Translators: the weather could not be loaded again; %s is a time like "14:30"
 #: src/app/window.ts:182
 #, javascript-format
