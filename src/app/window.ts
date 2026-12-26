@@ -33,6 +33,11 @@ import {WorldModel} from '../shared/world.js';
 // Older weather is loaded again when somebody looks at it
 const OLD = 30 * 60 * 1000; // ms
 
+// Libadwaita 1.10 looks for the name and the description of the close button of
+// a dialog in the translations of the app. This is only to have them there.
+const N_ = (text: string): string => text;
+export const CLOSE_BUTTON = [N_('Close'), N_('Close the window')];
+
 export class MainWindow extends Adw.ApplicationWindow {
     declare private _searchView: Adw.ToolbarView;
     declare private _searchViewStatus: Adw.StatusPage;
@@ -53,6 +58,9 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     private model: WorldModel;
     private pager: PlacesPager;
+    // Libadwaita forgets the list when nobody holds it
+    private dialogList: Gio.ListModel;
+    private isNarrow = true;
     private isCompact = false;
     private settings: Gio.Settings;
     private places: PlacesDialog;
@@ -125,6 +133,8 @@ export class MainWindow extends Adw.ApplicationWindow {
             useMenuSheet(button, _('Main Menu'), () => this.isCompact);
 
         this.connect('notify::current-breakpoint', () => this.syncSize());
+        this.dialogList = this.dialogs;
+        this.dialogList.connect('items-changed', () => this.syncTouch());
 
         this.modelHandlerIds = [
             'items-changed',
@@ -163,19 +173,34 @@ export class MainWindow extends Adw.ApplicationWindow {
     // would become a popover in between.
     private syncSize(): void {
         const breakpoint = this.current_breakpoint;
-        const isNarrow = breakpoint === this._narrowBreakpoint;
+        this.isNarrow = breakpoint === this._narrowBreakpoint;
         const isLow =
             breakpoint === this._lowBreakpoint ||
             breakpoint === this._lowWideBreakpoint;
 
         // A finger needs more room than a pointer
-        if (isNarrow) this.add_css_class('narrow');
+        if (this.isNarrow) this.add_css_class('narrow');
         else this.remove_css_class('narrow');
-        this.isCompact = isNarrow || isLow;
+        this.isCompact = this.isNarrow || isLow;
+        this.syncTouch();
         this.places.compact = this.isCompact;
         this.pager.wide =
             breakpoint === this._wideBreakpoint ||
             breakpoint === this._lowWideBreakpoint;
+    }
+
+    // Priel's class for the buttons of a header bar. A dialog is beside the
+    // stack that has it, and one that is open is turned with the window.
+    private syncTouch(): void {
+        const widgets: Gtk.Widget[] = [this._stack];
+        for (let i = 0; i < this.dialogList.get_n_items(); i++) {
+            const dialog = this.dialogList.get_item(i);
+            if (dialog instanceof Gtk.Widget) widgets.push(dialog);
+        }
+        for (const widget of widgets) {
+            if (this.isNarrow) widget.add_css_class('priel-touch');
+            else widget.remove_css_class('priel-touch');
+        }
     }
 
     private release(): void {

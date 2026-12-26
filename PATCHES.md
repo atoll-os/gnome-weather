@@ -45,14 +45,18 @@ an agent.
 | placesView: One toast for all removed places | Atoll | no | carried |
 | placesView: One word in the toast at large text | Atoll | no | carried |
 | window: The main menu is a sheet on a phone | Atoll | yes | carried |
-| style: Header buttons as in Atoll's other apps | Atoll | no | until [priel#50](https://github.com/atoll-os/priel/issues/50) |
+| style: Header buttons as in Atoll's other apps | Atoll | no | can be squashed into "window: Header buttons with the class of Priel", which replaces it |
 | Update German translation (third time) | Atoll | no | carried |
+| window: Header buttons with the class of Priel | Atoll | 0.0.9 | carried |
+| window: Translate the close button of a dialog | Atoll | no | goes when libadwaita looks the word up in its own translations |
+| docs: Header buttons and the keyboard | Atoll | no | only for Atoll, not upstream |
 
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md). With `-Dpriel=disabled`
-Weather builds and works without [Priel](https://github.com/atoll-os/priel). With it, it needs version 0.0.7.
+Weather builds and works without [Priel](https://github.com/atoll-os/priel). With it, it needs version 0.0.9.
 
 Not taken: upstream !217 (rain in the hourly view). Its amounts are made from the names of the icons, not from data.
 
 `meson test` runs `tests/data.js` (rain, days, order of the places) and, with xvfb-run, `tests/widgets.js` (nothing is
-wider than 360 px in German with a font of 1.5 times the size; unknown values are not shown). With Priel it also runs
+wider than 360 px in German with a font of 1.5 times the size; unknown values are not shown) and `tests/words.c` (the
+word on the close button of a dialog; only with the locale `de_DE.UTF-8` or `en_US.UTF-8`). With Priel it also runs
 `tests/pane.js` (the places as popover, sheet and dialog, and what stays when that changes).

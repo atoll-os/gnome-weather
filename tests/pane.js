@@ -353,31 +353,66 @@ export const tests = {
         }
     },
 
-    'the buttons of the header bar are large enough for a finger'() {
-        withWindow(({resize, window}) => {
-            resize(360, 780);
-            const header = window._menuButton.get_ancestor(
-                Adw.HeaderBar.$gtype
+    'the buttons of a header bar are for a finger while it is narrow'() {
+        // The button in the middle, one at the end, and those of a dialog
+        const check = (window, size, where) => {
+            const bars = [window._menuButton, window._placeBin]
+                .filter(widget => widget?.get_mapped())
+                .map(widget => widget.get_ancestor(Adw.HeaderBar.$gtype));
+            const dialog = window.visible_dialog;
+            ok(dialog, `${where}: a dialog`);
+            const inDialog = find(dialog, Adw.HeaderBar, widget =>
+                widget.get_mapped()
             );
-            const buttons = [];
-            find(header, Gtk.Button, widget => {
-                if (widget.get_mapped()) buttons.push(widget);
-                return false;
-            });
-            find(header, Gtk.ToggleButton, widget => {
-                if (widget.get_mapped()) buttons.push(widget);
-                return false;
-            });
-            ok(buttons.length >= 2, `${buttons.length} buttons`);
-            for (const button of buttons) {
-                const [, {size}] = button.compute_bounds(header);
-                ok(
-                    size.width >= 44 && size.height >= 44,
-                    `${button.css_classes}: ${size.width}x${size.height}`
-                );
+            for (const bar of new Set([...bars, inDialog])) {
+                const buttons = [];
+                find(bar, Gtk.Button, widget => {
+                    if (widget.get_mapped()) buttons.push(widget);
+                    return false;
+                });
+                ok(buttons.length >= 1, `${where}: buttons`);
+                for (const button of buttons) {
+                    const [, {size: real}] = button.compute_bounds(bar);
+                    const name = `${where}: ${button.name} ${button.css_classes}`;
+                    equal(`${name} ${real.height}`, `${name} ${size}`);
+                    ok(real.width >= size, `${name} ${real.width} px wide`);
+                }
+                ok(bar.get_height() <= 47, `${bar.get_height()} px high`);
             }
-            // As in the other apps
-            ok(header.get_height() <= 47, `${header.get_height()} px high`);
+        };
+
+        // Turned with the dialog open, from narrow and from wide
+        for (const start of [360, 900]) {
+            withWindow(({resize, window}) => {
+                resize(start, 700);
+                window.lookup_action('about').activate(null);
+                spin();
+                for (const width of [start, 1260 - start, start]) {
+                    resize(width, 700);
+                    check(window, width === 360 ? 44 : 34, `${start}, ${width}`);
+                }
+            });
+        }
+        // No breakpoint of the layout is at this size
+        withWindow(({resize, window}) => {
+            resize(700, 700);
+            window.lookup_action('about').activate(null);
+            spin();
+            check(window, 34, '700');
+        });
+    },
+
+    'the sheet of the places is for a finger, too'() {
+        withWindow(({places, resize, window}) => {
+            resize(360, 780);
+            places.open();
+            spin();
+            const bar = find(window.visible_dialog, Adw.HeaderBar, widget =>
+                widget.get_mapped()
+            );
+            const close = find(bar, Gtk.Button, widget => widget.get_mapped());
+            const [, {size}] = close.compute_bounds(close);
+            equal(size.height, 44);
         });
     },
 

@@ -47,6 +47,23 @@ with fixed, invented weather. The pictures are on the `media` branch. Not yet te
 - While somebody searches the height stays the same, or the sheet would jump with every letter.
 - A finger on the handle of a row belongs to the handle. Before, the list or the sheet took it.
 
+## Header bars
+
+- In a narrow window the buttons are 44 px for a finger and look like the usual 34. That is the class `priel-touch`;
+  without Priel only the one in the middle is larger. The stack in the window has the class from the start, and `syncTouch()` in
+  `src/app/window.ts` takes it away when the window is not narrow. It gives it to every open dialog, too.
+- The class does not reach a button in the middle of the bar ([priel#59](https://github.com/atoll-os/priel/issues/59)).
+  The name of the place has a rule of its own in `data/style.css` until then.
+- No breakpoint has a setter for the class, so it does not matter that they come before the widget in `data/window.ui`
+  ([priel#60](https://github.com/atoll-os/priel/issues/60)). But one is needed for every size, also where the layout has
+  none: the window hears of a change only through them.
+
+## The on-screen keyboard
+
+Typing anywhere in the places searches (`gtk_search_entry_set_key_capture_widget()`). For that GTK turns the input method
+on while the focus is on a place. Debian's GTK does not say that nobody is in a text field then, and the keyboard came up
+with the places. Atoll's GTK does since 4.24.1+ds-1+atoll3, so nothing here works around it.
+
 ## Results of a search
 
 About 1,000 weather stations have the name of a city in the same region. Only the city is shown. Where a name is there
